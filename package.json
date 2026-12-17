@@ -1,0 +1,29 @@
+{
+  "name": "postoffice-portal",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "cap:config": "node scripts/cap-config.mjs",
+    "android:add": "npm run build && npm run cap:config && npx cap add android",
+    "android:sync": "npm run build && npm run cap:config && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
+    "@supabase/supabase-js": "^2.120.1",
+    "papaparse": "^5.7.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

@@ -1,0 +1,97 @@
+# Builds the Android APK on GitHub (no Android Studio needed on your PC).
+# The APK just opens your live Vercel website, so you only need to re-run this
+# if you change the website ADDRESS, app name or icon - not for normal updates.
+#
+# One-time setup: GitHub repo -> Settings -> Secrets and variables -> Actions
+#   -> Variables tab -> New variable: APP_URL = https://your-app.vercel.app
+# Then: Actions tab -> "Build Android APK" -> Run workflow.
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/cap-config.mjs'
+      - 'public/offline.html'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      APP_NAME: ${{ vars.APP_NAME || 'PO Portal' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check APP_URL is set
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "::error::Set repository variable APP_URL (Settings > Secrets and variables > Actions > Variables) to your Vercel URL"
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install and prepare
+        run: |
+          npm ci
+          npm run build
+          npm run cap:config
+          npx cap add android
+
+      # Same signing key every build, so a new APK installs over the old one.
+      # Optional secret ANDROID_DEBUG_KEYSTORE = base64 of a debug.keystore
+      # (the first run uploads one for you as the "signing-key" artifact).
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE }}
+        run: |
+          mkdir -p ~/.android
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > ~/.android/debug.keystore
+          else
+            keytool -genkeypair -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey \
+              -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=PO Portal,O=PO Portal,C=IN"
+            base64 -w0 ~/.android/debug.keystore > signing-key-base64.txt
+          fi
+
+      - name: Build APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../PO-Portal.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PO-Portal-apk
+          path: PO-Portal.apk
+
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('signing-key-base64.txt') != ''
+        with:
+          name: signing-key
+          path: signing-key-base64.txt
+
+      - name: Publish as "latest-apk" release (stable download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-apk -y --cleanup-tag || true
+          gh release create latest-apk PO-Portal.apk --title "PO Portal APK" \
+            --notes "Opens ${APP_URL}. Website updates appear in the app automatically - no need to reinstall."
