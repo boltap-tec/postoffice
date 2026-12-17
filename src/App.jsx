@@ -11,6 +11,7 @@ import Offices from './pages/Offices'
 import AadharDashboard from './pages/AadharDashboard'
 import AadharReport from './pages/AadharReport'
 import PublicEntry from './pages/PublicEntry'
+const MmuReport = lazy(() => import('./pages/MmuReport'))
 const StockHome = lazy(() => import('./pages/stock/StockHome'))
 const Vendors = lazy(() => import('./pages/stock/Vendors'))
 const Items = lazy(() => import('./pages/stock/Items'))
@@ -60,6 +61,7 @@ export default function App() {
         <Route path="/" element={<Protected><Home /></Protected>} />
         <Route path="/aadhar" element={<Protected><AadharDashboard /></Protected>} />
         <Route path="/aadhar/report" element={<Protected><AadharReport /></Protected>} />
+        <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />
         {STOCK_ROUTES.map(([p, C]) => <Route key={p} path={`/stock/${p}`} element={<Protected><C /></Protected>} />)}
         <Route path="/divisions" element={<Protected superOnly><Divisions /></Protected>} />

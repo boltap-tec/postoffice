@@ -22,6 +22,7 @@ export default function Layout({ children }) {
         <NavLink to="/aadhar" end>Aadhaar Dashboard</NavLink>
         <NavLink to="/aadhar/report">Aadhaar Report</NavLink>
         <NavLink to="/stock">Stock Branch</NavLink>
+        <NavLink to="/mmu">MMU Report</NavLink>
         {isSuper && <NavLink to="/divisions">Divisions &amp; Admins</NavLink>}
       </nav>
       <main className="main">{children}</main>
