@@ -75,6 +75,11 @@ export default function Home() {
             ? <Link key={m.key} to={to} className="tile">{body}</Link>
             : <div key={m.key} className="tile disabled">{body}</div>
         })}
+        {/* Report-only tool: not a database module, so it is listed here directly. */}
+        <Link to="/mmu" className="tile">
+          <div className="tile-title">MMU Report</div>
+          <div className="muted small">Daily MMU, D+0, Bottom 15 and Delivery Performance reports from the day's downloads</div>
+        </Link>
       </div>
       {!isSuper && profile.divisions && <DivisionLinkCard division={profile.divisions} onToast={setToast} />}
       {isSuper && (
