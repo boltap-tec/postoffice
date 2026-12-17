@@ -8,7 +8,7 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 | Who | How they use it |
 |---|---|
 | **Superadmin** (mobile `9626262427`) | Logs in, creates divisions, creates one admin per division, sees every division's dashboard. |
-| **Division admin** | Logs in with their mobile + password. Uploads/edits the office list, views the dashboard and reports for **their division only**, shares the division link. |
+| **Division admin** | Logs in with their mobile + password. Uploads/edits the office list, runs the Aadhaar dashboard and the **Stock Branch** for **their division only**, shares the division link. |
 | **Office staff** | **No login.** Open the division link (e.g. `https://your-app.vercel.app/d/namakkal`), filter by Sub Division, search their office, see the Station ID, and enter today's **New / MBU / Other** counts. The phone remembers their office for next time. |
 
 ### Modules
@@ -17,14 +17,28 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
   - Report: any date range, office-wise totals, days missed, CSV export (summary and day-wise).
   - Office staff can enter today or up to 7 days back; correcting an existing entry overwrites it.
   - Optional **PIN** per division so only staff who know it can submit.
-- **Stock**, **System Admin**: shown as "Coming soon" (the `modules` table makes it easy to add more).
+- **Stock Branch** (ready), for the division admin:
+  - *Purchase*: Vendor, Item Details (with the instruction lines printed on invoices), Stock Purchase (auto total = qty × rate, financial-year filter), Account Code Details.
+  - *Sales*: Sale Indent — one office with many items, or one item to many offices at once; indent numbers are automatic per office per financial year; warns when stock is short. Acknowledgement Status — pending acknowledgements per office/indent, "Mark received" with date.
+  - *Inventory*: Main Stock — available = purchased − issued, grouped Available / Not_Available, tap an item for its full in/out history.
+  - *Reports*: Sale Invoice Report (Office_Wise / Item_Wise / Both, filter by SO/HO, office, item, dates) with **Print_Invoice** (one A4 page per indent), Purchase Report (by item / vendor / account code).
+  - *Import from Excel*: upload the existing stock workbook (Office_Details, Vendor, Item_Details, Account_Code_Details, Stock_Purchase, Stock_Sales sheets) to bring all old records in. Safe to repeat.
+- **System Admin**: shown as "Coming soon".
+
+### Office Details — one common template for all modules
+Every module uses the same office list. On **Office Details** each division can **Download template** (Excel) and **Upload Excel / CSV**. Columns (same as the existing Office_Details sheet):
+`Office_Apt_ID, Office_Name, Office_Type, Office_Address, Office_Pincode, Sub_Office_Name, Sub_Division_Name, Head_Office_Name, Division_Name, Office_Incharge_Designation, Office_Incharge_Name, Office_Incharge_Mobile, Aadhaar_Station_ID`.
+Only offices with an Aadhaar centre need `Aadhaar_Station_ID` (two stations: `ST001, ST002`). Extra columns in the file are ignored, and re-uploading updates offices by `Office_Apt_ID`.
 
 ## Project layout
 
 ```
 api/admin-users.js       Vercel function: superadmin creates / resets / removes admins
 supabase/schema.sql      Database tables, security rules and functions (run once)
-src/pages/               Login, Home, Divisions, Offices, AadharDashboard, AadharReport, PublicEntry (/d/:slug)
+src/pages/               Login, Home, Divisions, Offices (common master), AadharDashboard, AadharReport, PublicEntry (/d/:slug)
+src/pages/stock/         Stock Branch screens
+src/officeTemplate.js    The common office template (columns, parsing, import)
+supabase/reset.sql       Only if you ran an older schema.sql: wipes portal tables so the new schema can be applied
 scripts/cap-config.mjs   Writes the Capacitor (APK) config pointing to your live URL
 .github/workflows/android.yml   Builds the APK on GitHub
 ```
@@ -43,7 +57,7 @@ scripts/cap-config.mjs   Writes the Capacitor (APK) config pointing to your live
    - Password: (choose a strong one)
    - Tick **Auto Confirm User**.
    This account automatically becomes **superadmin**.
-6. **Project Settings → API**: copy the **Project URL**, the **anon public** key and the **service_role** key (keep the service_role key secret).
+6. **Project Settings → API Keys**: copy the **Project URL**, the **publishable** key (`sb_publishable_…`) and the **secret** key (`sb_secret_…`, keep it secret).
 
 ### 2. Vercel
 1. Import the GitHub repo `boltap-tec/postoffice` in Vercel (framework: **Vite**, defaults are fine).
@@ -51,18 +65,17 @@ scripts/cap-config.mjs   Writes the Capacitor (APK) config pointing to your live
    | Name | Value |
    |---|---|
    | `VITE_SUPABASE_URL` | Project URL |
-   | `VITE_SUPABASE_ANON_KEY` | anon public key |
-   | `SUPABASE_SERVICE_ROLE_KEY` | service_role key |
+   | `VITE_SUPABASE_ANON_KEY` | publishable key (`sb_publishable_…`) |
+   | `SUPABASE_SERVICE_ROLE_KEY` | secret key (`sb_secret_…`) |
    | `VITE_LOGIN_EMAIL_DOMAIN` | `po.local` |
 3. Deploy. Open the site and log in with `9626262427` and the password from step 1.5.
 
 ### 3. First use
 1. **Divisions & Admins** → add a division (e.g. *Namakkal*, link name `namakkal`).
 2. **Manage** → create the division admin (name, mobile, password).
-3. **Offices** → pick the division → **Upload CSV** with columns
-   `Division, Sub Division, Office_id, office_name, Station_ID`
-   (Google Sheets: File → Download → CSV). If an office has two stations, put two rows with different Station_ID.
-4. Share the division link (Copy / WhatsApp buttons on the Home or Divisions page).
+3. **Office Details** → pick the division → **Download template**, fill it (or use your existing Office_Details sheet) → **Upload Excel / CSV**.
+4. Share the Aadhaar division link (Copy / WhatsApp buttons on the Home or Divisions page).
+5. **Stock Branch → Import from Excel** → upload the existing stock workbook to bring in vendors, items, purchases, indents and acknowledgements.
 
 ### 4. Android APK
 1. GitHub repo → **Settings → Secrets and variables → Actions → Variables** → **New variable** `APP_URL` = your Vercel URL (e.g. `https://postoffice.vercel.app`).
@@ -86,4 +99,5 @@ npm run dev                  # http://localhost:5173
 ## Security notes
 - All rules are enforced in the database (Row Level Security): an admin can only read/change their own division; only the superadmin manages divisions and admins.
 - The public link can only list offices, submit Aadhaar figures and see updated/not-updated status — it cannot read the numbers or anything else.
-- Never put the `service_role` key in a `VITE_` variable.
+- Never put the secret (`sb_secret_…` / service_role) key in a `VITE_` variable, and never commit `.env.local`.
+- Printing invoices works from a desktop/laptop browser. Inside the Android APK, open the same page in Chrome to print.

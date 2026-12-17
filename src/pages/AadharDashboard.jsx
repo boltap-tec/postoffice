@@ -95,7 +95,7 @@ function DivisionView({ divisionId, division, date, onToast }) {
   const load = useCallback(async () => {
     try {
       const [o, e] = await Promise.all([
-        fetchAll(() => supabase.from('offices').select('id, sub_division, office_id, office_name, station_id')
+        fetchAll(() => supabase.from('aadhar_station_list').select('id, sub_division, office_id, office_name, station_id')
           .eq('division_id', divisionId).eq('active', true).order('sub_division').order('office_name').order('station_id')),
         fetchAll(() => supabase.from('aadhar_entries').select('*').eq('division_id', divisionId).eq('entry_date', date).order('id')),
       ])
@@ -106,12 +106,12 @@ function DivisionView({ divisionId, division, date, onToast }) {
   useEffect(() => { setOffices(null); load() }, [load])
   useEffect(() => { const t = setInterval(load, 60000); return () => clearInterval(t) }, [load])
 
-  const byOffice = useMemo(() => Object.fromEntries(entries.map((e) => [e.office_ref, e])), [entries])
+  const byOffice = useMemo(() => Object.fromEntries(entries.map((e) => [e.station_ref, e])), [entries])
   const rows = useMemo(() => (offices || []).map((o) => ({ ...o, entry: byOffice[o.id] })), [offices, byOffice])
   const subs = useMemo(() => [...new Set(rows.map((r) => r.sub_division))].sort(), [rows])
 
   if (!offices) return <p className="muted">Loading…</p>
-  if (!offices.length) return <div className="card">No offices in this division yet. Add them on the <b>Offices</b> page.</div>
+  if (!offices.length) return <div className="card">No Aadhaar stations yet. Add Aadhaar Station IDs to offices on the <b>Office Details</b> page.</div>
 
   const inSub = rows.filter((r) => !sub || r.sub_division === sub)
   const updated = inSub.filter((r) => r.entry)
@@ -223,10 +223,10 @@ function AdminEntry({ row, divisionId, date, onClose, onSaved, onErr }) {
   const save = async (e) => {
     e.preventDefault()
     const { error } = await supabase.from('aadhar_entries').upsert({
-      office_ref: row.id, entry_date: date, division_id: divisionId,
+      station_ref: row.id, entry_date: date, division_id: divisionId,
       new_count: Number(v.new_count || 0), mbu_count: Number(v.mbu_count || 0), other_count: Number(v.other_count || 0),
       submitted_by: 'Admin',
-    }, { onConflict: 'office_ref,entry_date' })
+    }, { onConflict: 'station_ref,entry_date' })
     if (error) return onErr(error)
     onSaved()
   }

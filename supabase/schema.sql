@@ -1,12 +1,13 @@
 -- =====================================================================
 -- Post Office Division Portal - Supabase schema
 -- Run this whole file once in Supabase -> SQL Editor -> New query -> Run.
--- It is safe to re-run (uses IF NOT EXISTS / OR REPLACE where possible).
+-- (If you ran an older version of this file, run supabase/reset.sql first.)
 -- =====================================================================
 
-create extension if not exists pgcrypto;
 
--- ---------- Tables ----------------------------------------------------
+-- =====================================================================
+-- CORE: divisions, users, modules, common office master
+-- =====================================================================
 
 create table if not exists public.divisions (
   id          uuid primary key default gen_random_uuid(),
@@ -15,8 +16,7 @@ create table if not exists public.divisions (
   created_at  timestamptz not null default now()
 );
 
--- Optional PIN that office users must type when submitting (kept in a
--- separate table so the public link can never read it).
+-- Optional PIN office users must type on the public link (never readable publicly).
 create table if not exists public.division_pins (
   division_id uuid primary key references public.divisions on delete cascade,
   entry_pin   text
@@ -40,44 +40,44 @@ create table if not exists public.modules (
 );
 
 insert into public.modules (key, name, description, enabled, sort) values
-  ('aadhar',       'Aadhaar',      'Daily Aadhaar transactions (New / MBU / Other)', true,  1),
-  ('stock',        'Stock',        'Stock and inventory tracking',                   false, 2),
-  ('system_admin', 'System Admin', 'Systems, stations and hardware',                 false, 3)
-on conflict (key) do nothing;
+  ('aadhar',       'Aadhaar',      'Daily Aadhaar transactions (New / MBU / Other)',          true,  1),
+  ('stock',        'Stock Branch', 'Purchase, indents to offices, acknowledgement, inventory', true,  2),
+  ('system_admin', 'System Admin', 'Systems, stations and hardware',                           false, 3)
+on conflict (key) do update set name = excluded.name, description = excluded.description, enabled = excluded.enabled;
 
+-- Common office master used by every module (same columns as the Office_Details sheet).
 create table if not exists public.offices (
-  id            uuid primary key default gen_random_uuid(),
-  division_id   uuid not null references public.divisions on delete cascade,
-  sub_division  text not null default '',
-  office_id     text not null,
-  office_name   text not null,
-  station_id    text not null default '',
-  active        boolean not null default true,
-  created_at    timestamptz not null default now(),
-  unique (division_id, office_id, station_id)
+  id                           uuid primary key default gen_random_uuid(),
+  division_id                  uuid not null references public.divisions on delete cascade,
+  office_id                    text not null,            -- Office_Apt_ID
+  office_name                  text not null,
+  office_type                  text not null default '',  -- HPO / SPO / BPO / SDO / PDN
+  office_address               text not null default '',
+  office_pincode               text not null default '',
+  sub_office_name              text not null default '',  -- account S.O (for B.Os)
+  sub_division                 text not null default '',
+  head_office_name             text not null default '',
+  office_incharge_designation  text not null default '',
+  office_incharge_name         text not null default '',
+  office_incharge_mobile       text not null default '',
+  active                       boolean not null default true,
+  created_at                   timestamptz not null default now(),
+  unique (division_id, office_id)
 );
 create index if not exists offices_division_idx on public.offices (division_id, sub_division, office_name);
-
-create table if not exists public.aadhar_entries (
-  id            uuid primary key default gen_random_uuid(),
-  office_ref    uuid not null references public.offices on delete cascade,
-  division_id   uuid not null references public.divisions on delete cascade,
-  entry_date    date not null,
-  new_count     int  not null default 0 check (new_count   between 0 and 100000),
-  mbu_count     int  not null default 0 check (mbu_count   between 0 and 100000),
-  other_count   int  not null default 0 check (other_count between 0 and 100000),
-  total         int  generated always as (new_count + mbu_count + other_count) stored,
-  submitted_by  text,
-  submitted_at  timestamptz not null default now(),
-  updated_at    timestamptz not null default now(),
-  unique (office_ref, entry_date)
-);
-create index if not exists aadhar_div_date_idx on public.aadhar_entries (division_id, entry_date);
 
 -- ---------- Helper functions -----------------------------------------
 
 create or replace function public.today_ist() returns date
 language sql stable as $$ select (now() at time zone 'Asia/Kolkata')::date $$;
+
+-- Financial year label, e.g. 2026-12-15 -> '2026_2027', 2027-02-01 -> '2026_2027'
+create or replace function public.fin_year(d date) returns text
+language sql immutable as $$
+  select case when extract(month from d) >= 4
+              then extract(year from d)::int::text || '_' || (extract(year from d)::int + 1)::text
+              else (extract(year from d)::int - 1)::text || '_' || extract(year from d)::int::text end
+$$;
 
 create or replace function public.is_superadmin() returns boolean
 language sql stable security definer set search_path = public as $$
@@ -90,9 +90,8 @@ language sql stable security definer set search_path = public as $$
       or exists (select 1 from profiles where id = auth.uid() and role = 'admin' and division_id = d)
 $$;
 
--- Every new login user gets a profile. The mobile number is the part of the
--- login email before '@'. Only 9626262427 becomes superadmin. Everyone else
--- starts as an admin with NO division (no power) until the superadmin assigns one.
+-- Every new login user gets a profile. Mobile = part of login email before '@'.
+-- Only 9626262427 becomes superadmin; others have no division (no power) until assigned.
 create or replace function public.handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare v_mobile text := split_part(new.email, '@', 1);
@@ -108,27 +107,174 @@ drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
--- Entries always take their division from the office (cannot be spoofed).
-create or replace function public.aadhar_set_division() returns trigger
+-- =====================================================================
+-- AADHAAR MODULE
+-- =====================================================================
+
+-- An office can have 0, 1 or more Aadhaar stations.
+create table if not exists public.aadhar_stations (
+  id           uuid primary key default gen_random_uuid(),
+  division_id  uuid not null references public.divisions on delete cascade,
+  office_ref   uuid not null references public.offices on delete cascade,
+  station_id   text not null,
+  active       boolean not null default true,
+  unique (office_ref, station_id)
+);
+
+create or replace view public.aadhar_station_list with (security_invoker = on) as
+  select s.id, s.division_id, s.office_ref, s.station_id,
+         o.sub_division, o.office_id, o.office_name, o.office_type,
+         (s.active and o.active) as active
+  from public.aadhar_stations s join public.offices o on o.id = s.office_ref;
+
+create table if not exists public.aadhar_entries (
+  id            uuid primary key default gen_random_uuid(),
+  station_ref   uuid not null references public.aadhar_stations on delete cascade,
+  division_id   uuid not null references public.divisions on delete cascade,
+  entry_date    date not null,
+  new_count     int  not null default 0 check (new_count   between 0 and 100000),
+  mbu_count     int  not null default 0 check (mbu_count   between 0 and 100000),
+  other_count   int  not null default 0 check (other_count between 0 and 100000),
+  total         int  generated always as (new_count + mbu_count + other_count) stored,
+  submitted_by  text,
+  submitted_at  timestamptz not null default now(),
+  updated_at    timestamptz not null default now(),
+  unique (station_ref, entry_date)
+);
+create index if not exists aadhar_div_date_idx on public.aadhar_entries (division_id, entry_date);
+
+-- Division always comes from the parent row (cannot be spoofed).
+create or replace function public.aadhar_station_set_division() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   select division_id into new.division_id from offices where id = new.office_ref;
+  return new;
+end $$;
+drop trigger if exists aadhar_station_set_division on public.aadhar_stations;
+create trigger aadhar_station_set_division before insert or update on public.aadhar_stations
+  for each row execute function public.aadhar_station_set_division();
+
+create or replace function public.aadhar_set_division() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  select division_id into new.division_id from aadhar_stations where id = new.station_ref;
   if tg_op = 'UPDATE' then new.updated_at := now(); end if;
   return new;
 end $$;
-
 drop trigger if exists aadhar_set_division on public.aadhar_entries;
 create trigger aadhar_set_division before insert or update on public.aadhar_entries
   for each row execute function public.aadhar_set_division();
 
--- ---------- Row Level Security ---------------------------------------
+-- =====================================================================
+-- STOCK BRANCH MODULE
+-- =====================================================================
 
-alter table public.divisions      enable row level security;
-alter table public.division_pins  enable row level security;
-alter table public.profiles       enable row level security;
-alter table public.modules        enable row level security;
-alter table public.offices        enable row level security;
-alter table public.aadhar_entries enable row level security;
+create table if not exists public.stock_vendors (
+  id           uuid primary key default gen_random_uuid(),
+  division_id  uuid not null references public.divisions on delete cascade,
+  vendor_code  text not null,                 -- Vendor_ID e.g. Gowtham Stores_V1
+  name         text not null,
+  address      text not null default '',
+  pincode      text not null default '',
+  mobile       text not null default '',
+  vendor_type  text not null default 'Local_Vendor',  -- Local_Vendor / Gem / Other
+  created_at   timestamptz not null default now(),
+  unique (division_id, vendor_code)
+);
+
+create table if not exists public.stock_items (
+  id                      uuid primary key default gen_random_uuid(),
+  division_id             uuid not null references public.divisions on delete cascade,
+  item_code               text not null,      -- Item_ID e.g. A4_I1
+  name                    text not null,
+  description             text not null default '',
+  unit_type               text not null default '',
+  remarks                 text not null default '',
+  category                text not null default 'Other',
+  warranty_period         text not null default '',
+  license_renewal_period  text not null default '',
+  instructions            text not null default '',  -- printed on invoice, one line per row (Line1..Line7)
+  created_at              timestamptz not null default now(),
+  unique (division_id, item_code)
+);
+
+create table if not exists public.stock_account_codes (
+  id           uuid primary key default gen_random_uuid(),
+  division_id  uuid not null references public.divisions on delete cascade,
+  code         text not null,
+  name         text not null default '',
+  description  text not null default '',
+  unique (division_id, code)
+);
+
+create table if not exists public.stock_purchases (
+  id              uuid primary key default gen_random_uuid(),
+  division_id     uuid not null references public.divisions on delete cascade,
+  purchase_code   text,                       -- Purchase_ID from the old sheet (P1, P2...)
+  purchase_date   date not null,
+  year_id         text generated always as (public.fin_year(purchase_date)) stored,
+  item_ref        uuid not null references public.stock_items on delete restrict,
+  vendor_ref      uuid references public.stock_vendors on delete set null,
+  account_ref     uuid references public.stock_account_codes on delete set null,
+  purchase_type   text not null default '',   -- Gem / Local_Vendor / Other
+  qty             numeric(12,2) not null check (qty >= 0),
+  rate            numeric(12,2) not null default 0,
+  total_amount    numeric(14,2) not null default 0,
+  purchase_no     text not null default '',   -- GEM contract / bill no
+  remarks         text not null default '',
+  created_at      timestamptz not null default now(),
+  unique (division_id, purchase_code)
+);
+create index if not exists stock_purchases_idx on public.stock_purchases (division_id, purchase_date);
+
+-- Sale indent = items issued to an office. One row per item line.
+create table if not exists public.stock_issues (
+  id              uuid primary key default gen_random_uuid(),
+  division_id     uuid not null references public.divisions on delete cascade,
+  issue_code      text,                       -- ID from the old sheet (S1, S2...)
+  indent_date     date not null,
+  year_id         text generated always as (public.fin_year(indent_date)) stored,
+  indent_no       int not null default 1,
+  office_ref      uuid not null references public.offices on delete restrict,
+  item_ref        uuid not null references public.stock_items on delete restrict,
+  qty             numeric(12,2) not null check (qty > 0),
+  remarks         text not null default '',
+  purchase_no     text not null default '',
+  ack_received    boolean not null default false,
+  ack_date        date,
+  created_at      timestamptz not null default now(),
+  unique (division_id, issue_code)
+);
+create index if not exists stock_issues_idx on public.stock_issues (division_id, indent_date);
+create index if not exists stock_issues_office_idx on public.stock_issues (office_ref, year_id, indent_no);
+
+-- Main stock: purchased - issued, per item.
+create or replace view public.stock_balance with (security_invoker = on) as
+  select i.id as item_ref, i.division_id, i.item_code, i.name, i.description, i.remarks, i.unit_type,
+         coalesce(p.qty, 0) as purchased_qty,
+         coalesce(s.qty, 0) as issued_qty,
+         coalesce(p.qty, 0) - coalesce(s.qty, 0) as available_qty,
+         coalesce(p.amount, 0) as purchased_amount
+  from public.stock_items i
+  left join (select item_ref, sum(qty) qty, sum(total_amount) amount from public.stock_purchases group by item_ref) p on p.item_ref = i.id
+  left join (select item_ref, sum(qty) qty from public.stock_issues group by item_ref) s on s.item_ref = i.id;
+
+-- =====================================================================
+-- ROW LEVEL SECURITY
+-- =====================================================================
+
+alter table public.divisions            enable row level security;
+alter table public.division_pins        enable row level security;
+alter table public.profiles             enable row level security;
+alter table public.modules              enable row level security;
+alter table public.offices              enable row level security;
+alter table public.aadhar_stations      enable row level security;
+alter table public.aadhar_entries       enable row level security;
+alter table public.stock_vendors        enable row level security;
+alter table public.stock_items          enable row level security;
+alter table public.stock_account_codes  enable row level security;
+alter table public.stock_purchases      enable row level security;
+alter table public.stock_issues         enable row level security;
 
 drop policy if exists divisions_read  on public.divisions;
 drop policy if exists divisions_write on public.divisions;
@@ -153,46 +299,68 @@ create policy modules_read  on public.modules for select using (true);
 create policy modules_write on public.modules for update to authenticated
   using (public.is_superadmin()) with check (public.is_superadmin());
 
+-- Offices and stations are readable by the public division link (names only, no figures).
 drop policy if exists offices_read  on public.offices;
 drop policy if exists offices_write on public.offices;
 create policy offices_read  on public.offices for select using (true);
 create policy offices_write on public.offices for all to authenticated
   using (public.can_manage_division(division_id)) with check (public.can_manage_division(division_id));
 
+drop policy if exists stations_read  on public.aadhar_stations;
+drop policy if exists stations_write on public.aadhar_stations;
+create policy stations_read  on public.aadhar_stations for select using (true);
+create policy stations_write on public.aadhar_stations for all to authenticated
+  using (public.can_manage_division(division_id)) with check (public.can_manage_division(division_id));
+
 drop policy if exists aadhar_admin on public.aadhar_entries;
 create policy aadhar_admin on public.aadhar_entries for all to authenticated
   using (public.can_manage_division(division_id)) with check (public.can_manage_division(division_id));
 
--- ---------- Public functions (used by the division link, no login) ---
+-- Stock: only the division's admin (and superadmin).
+do $$
+declare t text;
+begin
+  foreach t in array array['stock_vendors','stock_items','stock_account_codes','stock_purchases','stock_issues'] loop
+    execute format('drop policy if exists %1$s_admin on public.%1$s', t);
+    execute format('create policy %1$s_admin on public.%1$s for all to authenticated
+                    using (public.can_manage_division(division_id)) with check (public.can_manage_division(division_id))', t);
+  end loop;
+end $$;
+
+-- =====================================================================
+-- PUBLIC FUNCTIONS (used by the division link, no login)
+-- =====================================================================
 
 create or replace function public.division_public(p_slug text)
 returns table (id uuid, name text, slug text, pin_required boolean)
 language sql stable security definer set search_path = public as $$
-  select d.id, d.name, d.slug, coalesce(nullif(p.entry_pin, ''), null) is not null
+  select d.id, d.name, d.slug, nullif(p.entry_pin, '') is not null
   from divisions d left join division_pins p on p.division_id = d.id
   where d.slug = lower(p_slug)
 $$;
 
-create or replace function public.get_aadhar_entry(p_office uuid, p_date date)
+create or replace function public.get_aadhar_entry(p_station uuid, p_date date)
 returns table (new_count int, mbu_count int, other_count int, submitted_by text, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
   select new_count, mbu_count, other_count, submitted_by, updated_at
-  from aadhar_entries where office_ref = p_office and entry_date = p_date
+  from aadhar_entries where station_ref = p_station and entry_date = p_date
 $$;
 
 create or replace function public.submit_aadhar(
-  p_office uuid, p_date date, p_new int, p_mbu int, p_other int,
+  p_station uuid, p_date date, p_new int, p_mbu int, p_other int,
   p_name text default null, p_pin text default null)
 returns json
 language plpgsql security definer set search_path = public as $$
 declare
   v_div uuid; v_pin text; v_row aadhar_entries;
 begin
-  select o.division_id, p.entry_pin into v_div, v_pin
-  from offices o left join division_pins p on p.division_id = o.division_id
-  where o.id = p_office and o.active;
+  select s.division_id, p.entry_pin into v_div, v_pin
+  from aadhar_stations s
+  join offices o on o.id = s.office_ref
+  left join division_pins p on p.division_id = s.division_id
+  where s.id = p_station and s.active and o.active;
 
-  if v_div is null then raise exception 'Office not found'; end if;
+  if v_div is null then raise exception 'Office / station not found'; end if;
   if coalesce(v_pin, '') <> '' and coalesce(p_pin, '') <> v_pin then
     raise exception 'Wrong PIN. Ask your division admin for the PIN.';
   end if;
@@ -203,9 +371,9 @@ begin
     raise exception 'Counts must be 0 or more';
   end if;
 
-  insert into aadhar_entries (office_ref, division_id, entry_date, new_count, mbu_count, other_count, submitted_by)
-  values (p_office, v_div, p_date, p_new, p_mbu, p_other, left(nullif(trim(p_name), ''), 80))
-  on conflict (office_ref, entry_date) do update
+  insert into aadhar_entries (station_ref, division_id, entry_date, new_count, mbu_count, other_count, submitted_by)
+  values (p_station, v_div, p_date, p_new, p_mbu, p_other, left(nullif(trim(p_name), ''), 80))
+  on conflict (station_ref, entry_date) do update
     set new_count = excluded.new_count, mbu_count = excluded.mbu_count,
         other_count = excluded.other_count, submitted_by = excluded.submitted_by
   returning * into v_row;
@@ -213,17 +381,18 @@ begin
   return json_build_object('ok', true, 'id', v_row.id, 'total', v_row.total);
 end $$;
 
--- Updated / not-updated list for one division and date (no counts, safe to show publicly).
+-- Updated / not-updated list for one division and date (no counts; safe publicly).
 create or replace function public.aadhar_status(p_division uuid, p_date date)
-returns table (office_ref uuid, sub_division text, office_id text, office_name text,
+returns table (station_ref uuid, sub_division text, office_id text, office_name text,
                station_id text, updated boolean, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select o.id, o.sub_division, o.office_id, o.office_name, o.station_id,
+  select s.id, o.sub_division, o.office_id, o.office_name, s.station_id,
          e.id is not null, e.updated_at
-  from offices o
-  left join aadhar_entries e on e.office_ref = o.id and e.entry_date = p_date
-  where o.division_id = p_division and o.active
-  order by o.sub_division, o.office_name, o.station_id
+  from aadhar_stations s
+  join offices o on o.id = s.office_ref
+  left join aadhar_entries e on e.station_ref = s.id and e.entry_date = p_date
+  where s.division_id = p_division and s.active and o.active
+  order by o.sub_division, o.office_name, s.station_id
 $$;
 
 -- Superadmin overview: one row per division for a date.
@@ -235,15 +404,17 @@ begin
   if not public.is_superadmin() then raise exception 'Not allowed'; end if;
   return query
   select d.id, d.name, d.slug,
-         count(o.id), count(e.id),
+         count(s.id), count(e.id),
          coalesce(sum(e.new_count), 0), coalesce(sum(e.mbu_count), 0), coalesce(sum(e.other_count), 0)
   from divisions d
-  left join offices o on o.division_id = d.id and o.active
-  left join aadhar_entries e on e.office_ref = o.id and e.entry_date = p_date
+  left join aadhar_stations s on s.division_id = d.id and s.active
+  left join aadhar_entries e on e.station_ref = s.id and e.entry_date = p_date
   group by d.id, d.name, d.slug
   order by d.name;
 end $$;
 
+grant select on public.aadhar_station_list to anon, authenticated;
+grant select on public.stock_balance to authenticated;
 grant execute on function public.division_public(text)                                 to anon, authenticated;
 grant execute on function public.get_aadhar_entry(uuid, date)                          to anon, authenticated;
 grant execute on function public.submit_aadhar(uuid, date, int, int, int, text, text) to anon, authenticated;

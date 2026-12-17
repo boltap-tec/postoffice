@@ -69,3 +69,19 @@ export function officeLabel(o) {
 export function errMsg(e) {
   return e?.message || String(e)
 }
+
+export function fmtNum(n, digits = 2) {
+  const v = Number(n || 0)
+  return v.toLocaleString('en-IN', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+}
+
+// Indian financial year label for a YYYY-MM-DD date, e.g. 2026_2027
+export function finYear(iso) {
+  const [y, m] = iso.split('-').map(Number)
+  return m >= 4 ? `${y}_${y + 1}` : `${y - 1}_${y}`
+}
+
+export function finYearStart(iso = todayIST()) {
+  const [y] = finYear(iso).split('_')
+  return `${y}-04-01`
+}

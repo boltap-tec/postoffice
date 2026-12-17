@@ -22,8 +22,8 @@ export default function AadharReport() {
     if (!divisionId) { setOffices([]); setEntries(null); return }
     setEntries(null)
     Promise.all([
-      fetchAll(() => supabase.from('offices').select('id, sub_division, office_id, office_name, station_id, active').eq('division_id', divisionId).order('sub_division').order('office_name')),
-      fetchAll(() => supabase.from('aadhar_entries').select('office_ref, entry_date, new_count, mbu_count, other_count, total, submitted_by')
+      fetchAll(() => supabase.from('aadhar_station_list').select('id, sub_division, office_id, office_name, station_id, active').eq('division_id', divisionId).order('sub_division').order('office_name')),
+      fetchAll(() => supabase.from('aadhar_entries').select('station_ref, entry_date, new_count, mbu_count, other_count, total, submitted_by')
         .eq('division_id', divisionId).gte('entry_date', from).lte('entry_date', to).order('entry_date').order('id')),
     ]).then(([o, e]) => { setOffices(o); setEntries(e) })
       .catch((e) => setToast({ type: 'err', text: errMsg(e) }))
@@ -37,7 +37,7 @@ export default function AadharReport() {
     if (!entries) return []
     const agg = Object.fromEntries(offices.filter((o) => o.active).map((o) => [o.id, { o, days: 0, n: 0, m: 0, x: 0 }]))
     for (const e of entries) {
-      const a = agg[e.office_ref] || (agg[e.office_ref] = { o: officeById[e.office_ref], days: 0, n: 0, m: 0, x: 0 })
+      const a = agg[e.station_ref] || (agg[e.station_ref] = { o: officeById[e.station_ref], days: 0, n: 0, m: 0, x: 0 })
       a.days++; a.n += e.new_count; a.m += e.mbu_count; a.x += e.other_count
     }
     return Object.values(agg).filter((a) => a.o && (!sub || a.o.sub_division === sub))
@@ -50,9 +50,9 @@ export default function AadharReport() {
     'Days updated': a.days, 'Days missed': Math.max(0, days - a.days), New: a.n, MBU: a.m, Other: a.x, Total: a.n + a.m + a.x,
   })))
   const exportDaily = () => downloadCSV(`aadhar_daily_${division?.slug}_${from}_to_${to}.csv`, entries
-    .filter((e) => officeById[e.office_ref] && (!sub || officeById[e.office_ref].sub_division === sub))
+    .filter((e) => officeById[e.station_ref] && (!sub || officeById[e.station_ref].sub_division === sub))
     .map((e) => {
-      const o = officeById[e.office_ref]
+      const o = officeById[e.station_ref]
       return { Date: fmtDate(e.entry_date), 'Sub Division': o.sub_division, Office_id: o.office_id, office_name: o.office_name, Station_ID: o.station_id, New: e.new_count, MBU: e.mbu_count, Other: e.other_count, Total: e.total, 'Updated by': e.submitted_by || '' }
     }))
 
@@ -96,7 +96,7 @@ export default function AadharReport() {
                       <td className="num">{a.n}</td><td className="num">{a.m}</td><td className="num">{a.x}</td><td className="num"><b>{a.n + a.m + a.x}</b></td>
                     </tr>
                   ))}
-                  {!summary.length && <tr><td colSpan={10} className="muted center-text">No offices.</td></tr>}
+                  {!summary.length && <tr><td colSpan={10} className="muted center-text">No Aadhaar stations.</td></tr>}
                 </tbody>
               </table>
             </div>

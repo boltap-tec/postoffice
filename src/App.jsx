@@ -1,3 +1,4 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { configured } from './supabase'
 import { AuthProvider, useAuth } from './auth'
@@ -9,6 +10,23 @@ import Offices from './pages/Offices'
 import AadharDashboard from './pages/AadharDashboard'
 import AadharReport from './pages/AadharReport'
 import PublicEntry from './pages/PublicEntry'
+const StockHome = lazy(() => import('./pages/stock/StockHome'))
+const Vendors = lazy(() => import('./pages/stock/Vendors'))
+const Items = lazy(() => import('./pages/stock/Items'))
+const AccountCodes = lazy(() => import('./pages/stock/AccountCodes'))
+const Purchases = lazy(() => import('./pages/stock/Purchases'))
+const SaleIndent = lazy(() => import('./pages/stock/SaleIndent'))
+const AckStatus = lazy(() => import('./pages/stock/AckStatus'))
+const MainStock = lazy(() => import('./pages/stock/MainStock'))
+const InvoiceReport = lazy(() => import('./pages/stock/InvoiceReport'))
+const PurchaseReport = lazy(() => import('./pages/stock/PurchaseReport'))
+const StockImport = lazy(() => import('./pages/stock/StockImport'))
+
+const STOCK_ROUTES = [
+  ['', StockHome], ['vendors', Vendors], ['items', Items], ['accounts', AccountCodes], ['purchases', Purchases],
+  ['indents', SaleIndent], ['ack', AckStatus], ['main', MainStock], ['invoice', InvoiceReport],
+  ['purchase-report', PurchaseReport], ['import', StockImport],
+]
 
 function Protected({ children, superOnly }) {
   const { session, profile, loading, isSuper } = useAuth()
@@ -16,7 +34,7 @@ function Protected({ children, superOnly }) {
   if (!session) return <Navigate to="/login" replace />
   if (!profile) return <div className="center muted">Loading profile…</div>
   if (superOnly && !isSuper) return <Navigate to="/" replace />
-  return <Layout>{children}</Layout>
+  return <Layout><Suspense fallback={<div className="muted">Loading…</div>}>{children}</Suspense></Layout>
 }
 
 function NotConfigured() {
@@ -42,6 +60,7 @@ export default function App() {
         <Route path="/aadhar" element={<Protected><AadharDashboard /></Protected>} />
         <Route path="/aadhar/report" element={<Protected><AadharReport /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />
+        {STOCK_ROUTES.map(([p, C]) => <Route key={p} path={`/stock/${p}`} element={<Protected><C /></Protected>} />)}
         <Route path="/divisions" element={<Protected superOnly><Divisions /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

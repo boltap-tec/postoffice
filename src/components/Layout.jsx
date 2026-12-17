@@ -5,7 +5,7 @@ export default function Layout({ children }) {
   const { profile, isSuper, signOut } = useAuth()
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar no-print">
         <div className="brand">
           <img src="/icon.svg" alt="" width="28" height="28" />
           <span>PO Division Portal</span>
@@ -16,11 +16,12 @@ export default function Layout({ children }) {
           <button className="btn ghost sm" onClick={signOut}>Logout</button>
         </div>
       </header>
-      <nav className="nav">
+      <nav className="nav no-print">
         <NavLink to="/" end>Home</NavLink>
+        <NavLink to="/offices">Office Details</NavLink>
         <NavLink to="/aadhar" end>Aadhaar Dashboard</NavLink>
         <NavLink to="/aadhar/report">Aadhaar Report</NavLink>
-        <NavLink to="/offices">Offices</NavLink>
+        <NavLink to="/stock">Stock Branch</NavLink>
         {isSuper && <NavLink to="/divisions">Divisions &amp; Admins</NavLink>}
       </nav>
       <main className="main">{children}</main>

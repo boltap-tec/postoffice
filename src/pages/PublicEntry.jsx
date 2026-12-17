@@ -14,7 +14,7 @@ export default function PublicEntry() {
     supabase.rpc('division_public', { p_slug: slug }).then(async ({ data }) => {
       const d = data?.[0] || null
       setDivision(d)
-      if (d) setOffices(await fetchAll(() => supabase.from('offices').select('id, sub_division, office_id, office_name, station_id')
+      if (d) setOffices(await fetchAll(() => supabase.from('aadhar_station_list').select('id, sub_division, office_id, office_name, station_id')
         .eq('division_id', d.id).eq('active', true).order('sub_division').order('office_name').order('station_id')))
     })
   }, [slug])
@@ -97,7 +97,7 @@ function UpdateForm({ division, offices }) {
   useEffect(() => {
     if (!office) return
     setExisting(null); setErr('')
-    supabase.rpc('get_aadhar_entry', { p_office: office.id, p_date: date }).then(({ data }) => {
+    supabase.rpc('get_aadhar_entry', { p_station: office.id, p_date: date }).then(({ data }) => {
       const e = data?.[0] || null
       setExisting(e)
       setV(e ? { n: String(e.new_count), m: String(e.mbu_count), o: String(e.other_count) } : { n: '', m: '', o: '' })
@@ -114,7 +114,7 @@ function UpdateForm({ division, offices }) {
     if (v.n === '' || v.m === '' || v.o === '') return setErr('Enter all three counts (type 0 if none)')
     setBusy(true)
     const { error } = await supabase.rpc('submit_aadhar', {
-      p_office: office.id, p_date: date, p_new: Number(v.n), p_mbu: Number(v.m), p_other: Number(v.o),
+      p_station: office.id, p_date: date, p_new: Number(v.n), p_mbu: Number(v.m), p_other: Number(v.o),
       p_name: name || null, p_pin: pin || null,
     })
     setBusy(false)
@@ -216,7 +216,7 @@ function StatusView({ division }) {
       <h3>{show === 'pending' ? 'Not updated' : 'Updated'} — {fmtDate(date)}</h3>
       <div className="office-list">
         {list.map((r) => (
-          <div key={r.office_ref} className="office-item static-item">
+          <div key={r.station_ref} className="office-item static-item">
             <div className="oi-name">{r.office_name}{r.station_id ? ` · ${r.station_id}` : ''}</div>
             <div className="oi-meta">{r.sub_division}{r.updated ? ` · ${fmtTime(r.updated_at)}` : ''}</div>
           </div>

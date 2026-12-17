@@ -5,7 +5,7 @@ import { useAuth } from '../auth'
 import { copyText, divisionLink, errMsg } from '../utils'
 import Toast from '../components/Toast'
 
-const MODULE_LINKS = { aadhar: '/aadhar' }
+const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock' }
 
 export function DivisionLinkCard({ division, onToast }) {
   const [pin, setPin] = useState('')
