@@ -24,6 +24,20 @@ const MainStock = lazy(() => import('./pages/stock/MainStock'))
 const InvoiceReport = lazy(() => import('./pages/stock/InvoiceReport'))
 const PurchaseReport = lazy(() => import('./pages/stock/PurchaseReport'))
 const StockImport = lazy(() => import('./pages/stock/StockImport'))
+const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
+
+// IT Asset Desk (System Admin module)
+const IT_ROUTES = [
+  ['', itPage('ItHome')], ['assets', itPage('Assets')], ['assets/new', itPage('AssetForm')], ['assets/:id', itPage('AssetView')],
+  ['assets/:id/edit', itPage('AssetForm')], ['stock', itPage('Assets', 'InStock')],
+  ['transfers', itPage('ActionLog', 'Transfers')], ['status-changes', itPage('ActionLog', 'StatusChanges')],
+  ['services', itPage('ActionLog', 'Services')], ['refills', itPage('ActionLog', 'Refills')],
+  ['requirements', itPage('Lists', 'Requirements')], ['tasks', itPage('Lists', 'Tasks')], ['issues', itPage('Lists', 'Issues')],
+  ['aadhaar', itPage('Lists', 'AadhaarKits')], ['network', itPage('Lists', 'Network')], ['updates', itPage('Lists', 'UpdateTracker')],
+  ['categories', itPage('Lists', 'Categories')], ['statuses', itPage('Lists', 'Statuses')],
+  ['report/office', itPage('Reports', 'OfficeAssetReport')], ['report/product', itPage('Reports', 'ProductWiseReport')],
+  ['report/cost', itPage('Reports', 'CostReportPage')], ['import', itPage('ItImport')],
+]
 
 const STOCK_ROUTES = [
   ['', StockHome], ['vendors', Vendors], ['items', Items], ['accounts', AccountCodes], ['purchases', Purchases],
@@ -66,6 +80,7 @@ export default function App() {
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />
         {STOCK_ROUTES.map(([p, C]) => <Route key={p} path={`/stock/${p}`} element={<Protected><C /></Protected>} />)}
+        {IT_ROUTES.map(([p, C]) => <Route key={p} path={`/it/${p}`} element={<Protected><C /></Protected>} />)}
         <Route path="/divisions" element={<Protected superOnly><Divisions /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

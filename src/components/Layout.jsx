@@ -9,6 +9,7 @@ const NAV = [
   ['/aadhar', 'Aadhaar Dashboard', 'chart', true],
   ['/aadhar/report', 'Aadhaar Report', 'report'],
   ['/stock', 'Stock Branch', 'box'],
+  ['/it', 'IT Asset Desk', 'cpu'],
   ['/mmu', 'MMU Report', 'truck'],
 ]
 
