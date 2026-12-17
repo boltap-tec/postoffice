@@ -60,10 +60,15 @@ create table if not exists public.offices (
   office_incharge_designation  text not null default '',
   office_incharge_name         text not null default '',
   office_incharge_mobile       text not null default '',
+  latitude                     double precision,          -- for the Map menu
+  longitude                    double precision,
   active                       boolean not null default true,
   created_at                   timestamptz not null default now(),
   unique (division_id, office_id)
 );
+-- Older databases: add the map location columns if missing.
+alter table public.offices add column if not exists latitude double precision;
+alter table public.offices add column if not exists longitude double precision;
 create index if not exists offices_division_idx on public.offices (division_id, sub_division, office_name);
 
 -- ---------- Helper functions -----------------------------------------

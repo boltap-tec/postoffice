@@ -3,7 +3,7 @@ import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
 import { fetchAll, errMsg } from '../utils'
 import { readWorkbook, writeWorkbook } from '../excel'
-import { OFFICE_COLUMNS, SAMPLE_ROW, OFFICE_TYPES, parseOfficeRows, importOffices } from '../officeTemplate'
+import { OFFICE_COLUMNS, SAMPLE_ROW, OFFICE_TYPES, parseOfficeRows, importOffices, officeValues } from '../officeTemplate'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 
@@ -173,6 +173,8 @@ const NOTES = {
   office_type: 'HPO / SPO / BPO / SDO / PDN',
   sub_office_name: 'Account S.O of the office (for a B.O, its S.O)',
   division_name: 'For reference only; offices go into the division you select before uploading',
+  latitude: 'Decimal degrees, e.g. 11.234567 (blank if not known). Used by the Map menu',
+  longitude: 'Decimal degrees, e.g. 78.881234 (blank if not known)',
   aadhar_stations: 'Only for offices with an Aadhaar centre. Two stations: write both separated by comma, e.g. ST001, ST002',
 }
 
@@ -184,7 +186,7 @@ function OfficeForm({ office, subs, divisionId, onSaved, onCancel, onErr }) {
 
   const save = async (e) => {
     e.preventDefault()
-    const row = Object.fromEntries(fields.map((c) => [c.key, String(o[c.key] ?? '').trim()]))
+    const row = officeValues(o)
     if (!row.office_id || !row.office_name) return onErr('Office_Apt_ID and Office_Name are required')
     setBusy(true)
     try {

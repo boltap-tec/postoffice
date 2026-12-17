@@ -25,9 +25,16 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
   - *Import from Excel*: upload the existing stock workbook (Office_Details, Vendor, Item_Details, Account_Code_Details, Stock_Purchase, Stock_Sales sheets) to bring all old records in. Safe to repeat.
 - **System Admin**: shown as "Coming soon".
 
+### Map
+**Map** (menu and Home tile) shows every office of the division on a map, coloured by type (H.O, S.O, B.O, Sub Division, Division). Made for field visits:
+- **Near me** lists the closest offices with distance and follows your position; **Navigate** opens Google Maps turn-by-turn driving to the office.
+- Search by office name, ID, pincode or S.O; filter by sub division or office type; Road / Satellite and a **Night** (dark) map.
+- **Trip**: add up to 10 offices, order them by shortest hops, and start the whole route in Google Maps.
+- Office location comes from the `Latitude` / `Longitude` columns of Office Details. Existing databases: run `supabase/office-location.sql` once.
+
 ### Office Details — one common template for all modules
 Every module uses the same office list. On **Office Details** each division can **Download template** (Excel) and **Upload Excel / CSV**. Columns (same as the existing Office_Details sheet):
-`Office_Apt_ID, Office_Name, Office_Type, Office_Address, Office_Pincode, Sub_Office_Name, Sub_Division_Name, Head_Office_Name, Division_Name, Office_Incharge_Designation, Office_Incharge_Name, Office_Incharge_Mobile, Aadhaar_Station_ID`.
+`Office_Apt_ID, Office_Name, Office_Type, Office_Address, Office_Pincode, Sub_Office_Name, Sub_Division_Name, Head_Office_Name, Division_Name, Office_Incharge_Designation, Office_Incharge_Name, Office_Incharge_Mobile, Latitude, Longitude, Aadhaar_Station_ID`.
 Only offices with an Aadhaar centre need `Aadhaar_Station_ID` (two stations: `ST001, ST002`). Extra columns in the file are ignored, and re-uploading updates offices by `Office_Apt_ID`.
 
 ## Project layout

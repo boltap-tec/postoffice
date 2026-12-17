@@ -104,6 +104,12 @@ export default function Home() {
             : <div key={m.key} className={`tile disabled ${tone}`}>{body}</div>
         })}
         {/* Report-only tool: not a database module, so it is listed here directly. */}
+        <Link to="/map" className="tile tone-teal">
+          <span className="icon-badge"><Icon name="map" size={22} /></span>
+          <div className="tile-title">Office Map</div>
+          <div className="muted small">Every office on the map: nearest offices, one-tap Google Maps navigation and trip planning</div>
+          <Icon name="arrow" size={18} className="tile-go" />
+        </Link>
         <Link to="/mmu" className="tile tone-violet">
           <span className="icon-badge"><Icon name="truck" size={22} /></span>
           <div className="tile-title">MMU Report</div>

@@ -16,14 +16,29 @@ export const OFFICE_COLUMNS = [
   { key: 'office_incharge_designation', header: 'Office_Incharge_Designation', alt: ['Designation'] },
   { key: 'office_incharge_name', header: 'Office_Incharge_Name', alt: ['Incharge_Name'] },
   { key: 'office_incharge_mobile', header: 'Office_Incharge_Mobile', alt: ['Mobile', 'contact_number'] },
+  { key: 'latitude', header: 'Latitude', alt: ['Lat'], coord: true },
+  { key: 'longitude', header: 'Longitude', alt: ['Long', 'Lng', 'Lon'], coord: true },
   { key: 'aadhar_stations', header: 'Aadhaar_Station_ID', alt: ['Station_ID', 'StationID', 'Aadhar_Station_ID'], virtual: true },
 ]
+
+// Latitude / longitude text -> number, or null when blank / not a real location (0 or invalid).
+export function toCoord(v) {
+  const n = Number(String(v ?? '').trim())
+  return String(v ?? '').trim() && Number.isFinite(n) && n !== 0 ? n : null
+}
+
+// One office record -> the values saved in the offices table (text trimmed, coordinates as numbers).
+export function officeValues(o) {
+  const row = {}
+  for (const c of OFFICE_COLUMNS) if (!c.virtual) row[c.key] = c.coord ? toCoord(o[c.key]) : String(o[c.key] ?? '').trim()
+  return row
+}
 
 export const SAMPLE_ROW = {
   office_id: '29102465', office_name: 'Adukkam B.O', office_type: 'BPO', office_address: 'Adukkampatti, Adukkam BO',
   office_pincode: '637411', sub_office_name: 'Semmedu S.O', sub_division: 'Namakkal East Sub Division',
   head_office_name: 'Namakkal H.O', division_name: 'Namakkal', office_incharge_designation: 'BPM',
-  office_incharge_name: '', office_incharge_mobile: '9400000000', aadhar_stations: '',
+  office_incharge_name: '', office_incharge_mobile: '9400000000', latitude: '11.219500', longitude: '78.167900', aadhar_stations: '',
 }
 
 export const OFFICE_TYPES = ['HPO', 'SPO', 'BPO', 'SDO', 'PDN']
@@ -46,9 +61,7 @@ export function parseOfficeRows(rows) {
 }
 
 export function toDbOffice(o, divisionId) {
-  const row = { division_id: divisionId, active: true }
-  for (const c of OFFICE_COLUMNS) if (!c.virtual) row[c.key] = o[c.key] ?? ''
-  return row
+  return { division_id: divisionId, active: true, ...officeValues(o) }
 }
 
 // Save offices (insert or update by Office_Apt_ID) plus their Aadhaar stations.

@@ -5,6 +5,7 @@ import Icon from './Icon'
 const NAV = [
   ['/', 'Home', 'home', true],
   ['/offices', 'Office Details', 'office'],
+  ['/map', 'Map', 'map'],
   ['/aadhar', 'Aadhaar Dashboard', 'chart', true],
   ['/aadhar/report', 'Aadhaar Report', 'report'],
   ['/stock', 'Stock Branch', 'box'],

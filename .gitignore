@@ -8,3 +8,4 @@ android
 capacitor.config.json
 *.log
 supabase/seed-*.sql
+private/
