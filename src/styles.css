@@ -215,3 +215,7 @@ table.lines select, table.lines input { width: 100%; }
 .inv-sign { display: flex; justify-content: space-between; gap: 40px; margin-top: 50px; }
 .inv-sign > div { flex: 1; font-size: 12px; }
 .sign-line { border-top: 1px solid #000; margin-bottom: 4px; }
+
+/* Designer credit, shown at the bottom of every page */
+.credit { text-align: center; font-size: 12px; color: var(--muted); padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
+.login-wrap, .center { min-height: calc(100vh - 46px); }

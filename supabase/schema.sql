@@ -420,3 +420,18 @@ grant execute on function public.get_aadhar_entry(uuid, date)                   
 grant execute on function public.submit_aadhar(uuid, date, int, int, int, text, text) to anon, authenticated;
 grant execute on function public.aadhar_status(uuid, date)                              to anon, authenticated;
 grant execute on function public.aadhar_summary(date)                                   to authenticated;
+
+-- =====================================================================
+-- TABLE ACCESS (same as supabase/grants.sql)
+-- =====================================================================
+grant usage on schema public to anon, authenticated, service_role;
+
+-- Public division link (no login): read division names, offices and Aadhaar stations only.
+grant select on public.divisions, public.modules, public.offices, public.aadhar_stations, public.aadhar_station_list to anon;
+
+-- Logged-in admins: full access, limited by Row Level Security to their own division.
+grant select, insert, update, delete on all tables in schema public to authenticated;
+
+-- Server (admin user management API).
+grant all on all tables in schema public to service_role;
+grant execute on all functions in schema public to service_role;

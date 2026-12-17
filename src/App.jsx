@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom'
 import { configured } from './supabase'
 import { AuthProvider, useAuth } from './auth'
 import Layout from './components/Layout'
+import Credit from './components/Credit'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Divisions from './pages/Divisions'
@@ -50,7 +51,7 @@ function NotConfigured() {
 }
 
 export default function App() {
-  if (!configured) return <NotConfigured />
+  if (!configured) return <><NotConfigured /><Credit /></>
   return (
     <AuthProvider>
       <Routes>
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="/divisions" element={<Protected superOnly><Divisions /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <Credit />
     </AuthProvider>
   )
 }
