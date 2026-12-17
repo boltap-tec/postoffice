@@ -4,8 +4,23 @@ import { supabase } from '../supabase'
 import { useAuth } from '../auth'
 import { copyText, divisionLink, errMsg } from '../utils'
 import Toast from '../components/Toast'
+import Icon from '../components/Icon'
 
 const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock' }
+const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'] }
+
+const QUICK = [
+  ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue'],
+  ['/offices', 'Office Details', 'office', 'tone-amber'],
+  ['/stock/indents', 'Sale Indent', 'cart', 'tone-green'],
+  ['/stock/main', 'Main Stock', 'layers', 'tone-teal'],
+]
+
+function greeting() {
+  const h = Number(new Date().toLocaleString('en-IN', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }))
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+}
+const todayLong = () => new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
 
 export function DivisionLinkCard({ division, onToast }) {
   const [pin, setPin] = useState('')
@@ -27,7 +42,7 @@ export function DivisionLinkCard({ division, onToast }) {
 
   return (
     <div className="card">
-      <h3>Office update link — {division.name}</h3>
+      <h3><Icon name="link" size={18} />Office update link — {division.name}</h3>
       <p className="muted small">Share this with all offices in the division. They pick their office and enter today's New / MBU / Other count. No login needed.</p>
       <div className="linkbox"><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
       <div className="row wrap gap">
@@ -57,34 +72,66 @@ export default function Home() {
 
   return (
     <>
-      <h2>Welcome{profile.full_name ? `, ${profile.full_name}` : ''}</h2>
+      <section className="hero">
+        <div className="hero-sub small">{todayLong()}</div>
+        <h2>{greeting()}{profile.full_name ? `, ${profile.full_name}` : ''}</h2>
+        <div className="hero-sub">What would you like to work on today?</div>
+        <div className="hero-chips">
+          <span className="hero-chip"><Icon name="users" size={14} />{isSuper ? 'Superadmin' : 'Division admin'}</span>
+          {profile.divisions?.name && <span className="hero-chip"><Icon name="office" size={14} />{profile.divisions.name}</span>}
+        </div>
+      </section>
       {!isSuper && !profile.division_id && (
         <div className="card warn">Your account has no division yet. Ask the superadmin to assign one.</div>
       )}
+      <div className="section-title">Modules</div>
       <div className="tiles">
         {modules.map((m) => {
           const to = MODULE_LINKS[m.key]
+          const [icon, tone] = MODULE_LOOK[m.key] || ['report', '']
+          const live = m.enabled && to
           const body = (
             <>
+              <span className="icon-badge"><Icon name={icon} size={22} /></span>
               <div className="tile-title">{m.name}</div>
               <div className="muted small">{m.description}</div>
-              {!m.enabled && <span className="badge grey">Coming soon</span>}
+              {!m.enabled && <span><span className="badge grey">Coming soon</span></span>}
+              {live && <Icon name="arrow" size={18} className="tile-go" />}
             </>
           )
-          return m.enabled && to
-            ? <Link key={m.key} to={to} className="tile">{body}</Link>
-            : <div key={m.key} className="tile disabled">{body}</div>
+          return live
+            ? <Link key={m.key} to={to} className={`tile ${tone}`}>{body}</Link>
+            : <div key={m.key} className={`tile disabled ${tone}`}>{body}</div>
         })}
         {/* Report-only tool: not a database module, so it is listed here directly. */}
-        <Link to="/mmu" className="tile">
+        <Link to="/mmu" className="tile tone-violet">
+          <span className="icon-badge"><Icon name="truck" size={22} /></span>
           <div className="tile-title">MMU Report</div>
           <div className="muted small">Daily MMU, D+0, Bottom 15 and Delivery Performance reports from the day's downloads</div>
+          <Icon name="arrow" size={18} className="tile-go" />
         </Link>
+      </div>
+      <div className="section-title">Quick links</div>
+      <div className="tiles">
+        {QUICK.map(([to, label, icon, tone]) => (
+          <Link key={to} to={to} className={`tile compact ${tone}`}>
+            <span className="icon-badge"><Icon name={icon} size={20} /></span>
+            <div className="tile-title">{label}</div>
+            <Icon name="arrow" size={18} className="tile-go" />
+          </Link>
+        ))}
+        {isSuper && (
+          <Link to="/divisions" className="tile compact">
+            <span className="icon-badge"><Icon name="users" size={20} /></span>
+            <div className="tile-title">Divisions &amp; Admins</div>
+            <Icon name="arrow" size={18} className="tile-go" />
+          </Link>
+        )}
       </div>
       {!isSuper && profile.divisions && <DivisionLinkCard division={profile.divisions} onToast={setToast} />}
       {isSuper && (
         <div className="card">
-          <h3>Superadmin</h3>
+          <h3><Icon name="users" size={18} />Superadmin</h3>
           <p className="muted">Create divisions, assign one admin per division and get each division's office link from <Link to="/divisions">Divisions &amp; Admins</Link>.</p>
         </div>
       )}

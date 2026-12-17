@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 import StockShell from './StockShell'
+import Icon from '../../components/Icon'
 
 const GROUPS = [
-  { title: 'Purchase', links: [['vendors', 'Vendor'], ['items', 'Item Details'], ['purchases', 'Stock Purchase'], ['accounts', 'Account Code Details']] },
-  { title: 'Sales', links: [['indents', 'Sale Indent'], ['ack', 'Acknowledgement Status']] },
-  { title: 'Inventory', links: [['main', 'Main Stock']] },
-  { title: 'Reports', links: [['invoice', 'Sale Invoice Report'], ['purchase-report', 'Purchase Report']] },
-  { title: 'Setup', links: [['/offices', 'Office Details'], ['import', 'Import from Excel']] },
+  { title: 'Purchase', tone: 'tone-blue', links: [['vendors', 'Vendor', 'truck'], ['items', 'Item Details', 'tag'], ['purchases', 'Stock Purchase', 'cart'], ['accounts', 'Account Code Details', 'rupee']] },
+  { title: 'Sales', tone: 'tone-green', links: [['indents', 'Sale Indent', 'report'], ['ack', 'Acknowledgement Status', 'check']] },
+  { title: 'Inventory', tone: 'tone-teal', links: [['main', 'Main Stock', 'layers']] },
+  { title: 'Reports', tone: 'tone-violet', links: [['invoice', 'Sale Invoice Report', 'report'], ['purchase-report', 'Purchase Report', 'chart']] },
+  { title: 'Setup', tone: 'tone-amber', links: [['/offices', 'Office Details', 'office'], ['import', 'Import from Excel', 'upload']] },
 ]
 
 export default function StockHome() {
@@ -15,11 +16,15 @@ export default function StockHome() {
       {() => (
         <>
           {GROUPS.map((g) => (
-            <div key={g.title} style={{ marginBottom: 14 }}>
-              <h3>{g.title}</h3>
+            <div key={g.title} style={{ marginBottom: 6 }}>
+              <div className="section-title">{g.title}</div>
               <div className="tiles">
-                {g.links.map(([to, label]) => (
-                  <Link key={to} to={to.startsWith('/') ? to : `/stock/${to}`} className="tile"><div className="tile-title">{label}</div></Link>
+                {g.links.map(([to, label, icon]) => (
+                  <Link key={to} to={to.startsWith('/') ? to : `/stock/${to}`} className={`tile compact ${g.tone}`}>
+                    <span className="icon-badge"><Icon name={icon} size={20} /></span>
+                    <div className="tile-title">{label}</div>
+                    <Icon name="arrow" size={18} className="tile-go" />
+                  </Link>
                 ))}
               </div>
             </div>

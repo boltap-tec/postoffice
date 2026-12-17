@@ -1,29 +1,49 @@
-import { NavLink } from 'react-router-dom'
+import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../auth'
+import Icon from './Icon'
+
+const NAV = [
+  ['/', 'Home', 'home', true],
+  ['/offices', 'Office Details', 'office'],
+  ['/aadhar', 'Aadhaar Dashboard', 'chart', true],
+  ['/aadhar/report', 'Aadhaar Report', 'report'],
+  ['/stock', 'Stock Branch', 'box'],
+  ['/mmu', 'MMU Report', 'truck'],
+]
+
+function initials(name) {
+  return (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
+}
 
 export default function Layout({ children }) {
   const { profile, isSuper, signOut } = useAuth()
+  const name = profile.full_name || profile.mobile
+  const role = isSuper ? 'Superadmin' : profile.divisions?.name || 'No division'
+  const logout = () => { if (window.confirm('Log out of the portal?')) signOut() }
   return (
     <div className="app">
       <header className="topbar no-print">
-        <div className="brand">
-          <img src="/icon.svg" alt="" width="28" height="28" />
-          <span>PO Division Portal</span>
-        </div>
+        <Link to="/" className="brand">
+          <img src="/icon.svg" alt="" width="32" height="32" />
+          <span className="brand-text">
+            <span>PO Division Portal</span>
+            <span className="brand-sub">Division operations</span>
+          </span>
+        </Link>
         <div className="who">
-          <span className="who-name">{profile.full_name || profile.mobile}</span>
-          <span className="badge">{isSuper ? 'Superadmin' : profile.divisions?.name || 'No division'}</span>
-          <button className="btn ghost sm" onClick={signOut}>Logout</button>
+          <div className="who-text">
+            <span className="who-name">{name}</span>
+            <span className="who-role">{role}</span>
+          </div>
+          <span className="avatar" title={`${name} · ${role}`}>{initials(profile.full_name || 'U')}</span>
+          <button className="btn ghost sm" onClick={logout} title="Logout"><Icon name="logout" size={16} />Logout</button>
         </div>
       </header>
       <nav className="nav no-print">
-        <NavLink to="/" end>Home</NavLink>
-        <NavLink to="/offices">Office Details</NavLink>
-        <NavLink to="/aadhar" end>Aadhaar Dashboard</NavLink>
-        <NavLink to="/aadhar/report">Aadhaar Report</NavLink>
-        <NavLink to="/stock">Stock Branch</NavLink>
-        <NavLink to="/mmu">MMU Report</NavLink>
-        {isSuper && <NavLink to="/divisions">Divisions &amp; Admins</NavLink>}
+        {NAV.map(([to, label, icon, end]) => (
+          <NavLink key={to} to={to} end={end}><Icon name={icon} size={17} />{label}</NavLink>
+        ))}
+        {isSuper && <NavLink to="/divisions"><Icon name="users" size={17} />Divisions &amp; Admins</NavLink>}
       </nav>
       <main className="main">{children}</main>
     </div>

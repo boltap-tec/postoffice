@@ -32,11 +32,11 @@ const STOCK_ROUTES = [
 
 function Protected({ children, superOnly }) {
   const { session, profile, loading, isSuper } = useAuth()
-  if (loading) return <div className="center muted">Loading…</div>
+  if (loading) return <div className="center loading"><span className="spinner" />Loading…</div>
   if (!session) return <Navigate to="/login" replace />
-  if (!profile) return <div className="center muted">Loading profile…</div>
+  if (!profile) return <div className="center loading"><span className="spinner" />Loading profile…</div>
   if (superOnly && !isSuper) return <Navigate to="/" replace />
-  return <Layout><Suspense fallback={<div className="muted">Loading…</div>}>{children}</Suspense></Layout>
+  return <Layout><Suspense fallback={<div className="loading"><span className="spinner" />Loading…</div>}>{children}</Suspense></Layout>
 }
 
 function NotConfigured() {

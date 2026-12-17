@@ -1,0 +1,31 @@
+// Small inline line icons (no icon library needed, works offline in the Android build).
+const PATHS = {
+  home: 'M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10',
+  office: 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M3 21h18M9 10h.01M15 10h.01',
+  chart: 'M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-8M20 16v-3',
+  report: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6',
+  box: 'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10',
+  truck: 'M3 6h11v10H3zM14 9h4l3 3v4h-7M7 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
+  users: 'M16 20v-2a4 4 0 00-4-4H6a4 4 0 00-4 4v2M9 10a4 4 0 100-8 4 4 0 000 8zM22 20v-2a4 4 0 00-3-3.9M16 2.1a4 4 0 010 7.8',
+  id: 'M3 5h18v14H3zM8 13a2 2 0 100-4 2 2 0 000 4zM5 17c.5-1.5 1.7-2 3-2s2.5.5 3 2M14 10h4M14 14h4',
+  cart: 'M3 4h2l2.5 11h11L21 7H6.2M9 20a1 1 0 100-2 1 1 0 000 2zM18 20a1 1 0 100-2 1 1 0 000 2z',
+  tag: 'M3 12V3h9l9 9-9 9zM7.5 7.5h.01',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+  upload: 'M12 16V4M7 9l5-5 5 5M4 16v4h16v-4',
+  check: 'M4 12l5 5L20 6',
+  logout: 'M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11',
+  arrow: 'M5 12h14M13 6l6 6-6 6',
+  link: 'M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1',
+  calendar: 'M4 5h16v16H4zM4 10h16M9 3v4M15 3v4',
+  rupee: 'M7 4h10M7 9h10M7 4c5 0 7 1.5 7 5s-2.5 5-7 5l7 7',
+}
+
+export default function Icon({ name, size = 20, className = '' }) {
+  const d = PATHS[name] || PATHS.report
+  return (
+    <svg className={`icon ${className}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  )
+}
