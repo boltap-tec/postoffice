@@ -2,6 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, errMsg } from '../utils'
+import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees } from '../aadhar'
+
+const EMPTY = { ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, ''])), entry_place: 'Office', camp_details: '', camp_address: '' }
 
 // Public page for office staff: /d/<division-link>. No login.
 export default function PublicEntry() {
@@ -80,7 +83,7 @@ function UpdateForm({ division, offices }) {
   const key = `po.office.${division.slug}`
   const [office, setOffice] = useState(null)
   const [date, setDate] = useState(todayIST())
-  const [v, setV] = useState({ n: '', m: '', o: '' })
+  const [v, setV] = useState(EMPTY)
   const [name, setName] = useState(() => localStorage.getItem('po.name') || '')
   const [pin, setPin] = useState(() => localStorage.getItem(`po.pin.${division.slug}`) || '')
   const [existing, setExisting] = useState(null)
@@ -100,28 +103,37 @@ function UpdateForm({ division, offices }) {
     supabase.rpc('get_aadhar_entry', { p_station: office.id, p_date: date }).then(({ data }) => {
       const e = data?.[0] || null
       setExisting(e)
-      setV(e ? { n: String(e.new_count), m: String(e.mbu_count), o: String(e.other_count) } : { n: '', m: '', o: '' })
+      setV(e ? {
+        ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, String(e[f.key] ?? 0)])),
+        entry_place: e.entry_place || 'Office', camp_details: e.camp_details || '', camp_address: e.camp_address || '',
+      } : EMPTY)
     })
   }, [office, date])
 
   const pickOffice = (o) => { setOffice(o); localStorage.setItem(key, o.id); setDone(null) }
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value.replace(/\D/g, '').slice(0, 6) })
-  const total = Number(v.n || 0) + Number(v.m || 0) + Number(v.o || 0)
+  const setText = (k) => (e) => setV({ ...v, [k]: e.target.value })
+  const total = countTotal(v)
+  const amounts = calcAmounts(v)
+  const camp = v.entry_place === 'Camp'
 
   const submit = async (e) => {
     e.preventDefault()
     setErr('')
-    if (v.n === '' || v.m === '' || v.o === '') return setErr('Enter all three counts (type 0 if none)')
+    if (COUNT_FIELDS.some((f) => v[f.key] === '')) return setErr('Enter all five counts (type 0 if none)')
+    if (camp && (!v.camp_details.trim() || !v.camp_address.trim())) return setErr('Enter the camp details and camp address')
     setBusy(true)
     const { error } = await supabase.rpc('submit_aadhar', {
-      p_station: office.id, p_date: date, p_new: Number(v.n), p_mbu: Number(v.m), p_other: Number(v.o),
+      p_station: office.id, p_date: date, p_new: Number(v.new_count), p_mbu: Number(v.mbu_count),
+      p_mbu_paid: Number(v.mbu_paid_count), p_bio: Number(v.bio_count), p_demo: Number(v.demo_count),
+      p_place: v.entry_place, p_camp_details: camp ? v.camp_details.trim() : '', p_camp_address: camp ? v.camp_address.trim() : '',
       p_name: name || null, p_pin: pin || null,
     })
     setBusy(false)
     if (error) return setErr(errMsg(error))
     localStorage.setItem('po.name', name)
     if (pin) localStorage.setItem(`po.pin.${division.slug}`, pin)
-    setDone({ office, date, ...v, total })
+    setDone({ office, date, ...v, total, ...amounts })
   }
 
   if (done) {
@@ -130,10 +142,12 @@ function UpdateForm({ division, offices }) {
         <div className="tick">✓</div>
         <h2>Updated successfully</h2>
         <p><b>{done.office.office_name}</b>{done.office.station_id ? ` · ${done.office.station_id}` : ''}<br />{fmtDate(done.date)}</p>
+        <p className="muted">{done.entry_place === 'Camp' ? `Camp: ${done.camp_details} · ${done.camp_address}` : 'In office'}</p>
         <div className="grid3 summary">
-          <div><b>{done.n}</b><span>New</span></div><div><b>{done.m}</b><span>MBU</span></div><div><b>{done.o}</b><span>Other</span></div>
+          {COUNT_FIELDS.map((f) => <div key={f.key}><b>{done[f.key]}</b><span>{f.short}</span></div>)}
+          <div><b>{done.total}</b><span>Total transactions</span></div>
         </div>
-        <p className="muted">Total {done.total}</p>
+        <AmountBox a={done} />
         <div className="row gap center-row">
           <button className="btn" onClick={() => setDone(null)}>Edit again</button>
           <button className="btn" onClick={() => { setDone(null); setOffice(null); localStorage.removeItem(key) }}>Another office</button>
@@ -148,6 +162,7 @@ function UpdateForm({ division, offices }) {
     <form className="card" onSubmit={submit}>
       <div className="picked">
         <div>
+          <div className="small muted">Kit office</div>
           <div className="oi-name">{office.office_name}</div>
           <div className="oi-meta">{office.sub_division} · Office ID {office.office_id}</div>
           {office.station_id && <div className="station">Station ID: <b>{office.station_id}</b></div>}
@@ -161,12 +176,33 @@ function UpdateForm({ division, offices }) {
       </div>
       {existing && <div className="note">Already updated{existing.submitted_by ? ` by ${existing.submitted_by}` : ''} at {fmtTime(existing.updated_at)}. You can correct it below.</div>}
 
-      <div className="grid3">
-        <div className="field"><label>New</label><input className="big" inputMode="numeric" value={v.n} onChange={set('n')} placeholder="0" /></div>
-        <div className="field"><label>MBU</label><input className="big" inputMode="numeric" value={v.m} onChange={set('m')} placeholder="0" /></div>
-        <div className="field"><label>Other</label><input className="big" inputMode="numeric" value={v.o} onChange={set('o')} placeholder="0" /></div>
+      <div className="field">
+        <label>Where was the kit used?</label>
+        <div className="seg wide">
+          {['Office', 'Camp'].map((p) => (
+            <button key={p} type="button" className={v.entry_place === p ? 'on' : ''} onClick={() => setV({ ...v, entry_place: p })}>
+              {p === 'Office' ? 'In office' : 'Camp'}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="total-line">Total: <b>{total}</b></div>
+      {camp && (
+        <>
+          <div className="field"><label>Camp details</label><input value={v.camp_details} onChange={setText('camp_details')} maxLength={200} placeholder="e.g. School camp, Collectorate special camp" /></div>
+          <div className="field"><label>Camp address</label><textarea rows={2} value={v.camp_address} onChange={setText('camp_address')} maxLength={300} placeholder="Place / village where the camp was held" /></div>
+        </>
+      )}
+
+      <div className="count-grid">
+        {COUNT_FIELDS.map((f) => (
+          <div className="field" key={f.key}>
+            <label>{f.label}{f.fee ? <span className="muted small"> · ₹{f.fee}</span> : <span className="muted small"> · free</span>}</label>
+            <input className="big" inputMode="numeric" value={v[f.key]} onChange={set(f.key)} placeholder="0" />
+          </div>
+        ))}
+      </div>
+      <div className="total-line">Total transactions: <b>{total}</b></div>
+      <AmountBox a={amounts} />
 
       <div className="field"><label>Your name (optional)</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></div>
       {division.pin_required && (
@@ -175,6 +211,17 @@ function UpdateForm({ division, offices }) {
       {err && <div className="error">{err}</div>}
       <button className="btn primary block big-btn" disabled={busy}>{busy ? 'Saving…' : existing ? 'Update entry' : 'Submit'}</button>
     </form>
+  )
+}
+
+function AmountBox({ a }) {
+  return (
+    <div className="amount-box">
+      <div className="amount-title">Amount collected</div>
+      {AMOUNT_FIELDS.map((f) => (
+        <div key={f.key} className={`amount-row ${f.key === 'amount' ? 'grand' : ''}`}><span>{f.label}</span><b>{rupees(a[f.key])}</b></div>
+      ))}
+    </div>
   )
 }
 

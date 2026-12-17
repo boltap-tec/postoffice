@@ -14,5 +14,6 @@ drop table if exists public.aadhar_stations cascade;
 drop table if exists public.offices cascade;
 drop function if exists public.get_aadhar_entry(uuid, date);
 drop function if exists public.submit_aadhar(uuid, date, int, int, int, text, text);
+drop function if exists public.submit_aadhar(uuid, date, int, int, int, int, int, text, text, text, text, text);
 drop function if exists public.aadhar_status(uuid, date);
 drop function if exists public.aadhar_summary(date);

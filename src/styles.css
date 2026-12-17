@@ -219,3 +219,12 @@ table.lines select, table.lines input { width: 100%; }
 /* Designer credit, shown at the bottom of every page */
 .credit { text-align: center; font-size: 12px; color: var(--muted); padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
 .login-wrap, .center { min-height: calc(100vh - 46px); }
+
+/* Aadhaar: five counts + amount split */
+.count-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 0 10px; align-items: end; }
+.count-grid label { display: flex; flex-wrap: wrap; gap: 0 4px; }
+.amount-box { background: #f8f9fb; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
+.amount-title { font-weight: 600; margin-bottom: 6px; }
+.amount-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 14px; }
+.amount-row.grand { border-top: 1px solid #dfe3ea; margin-top: 4px; padding-top: 6px; font-size: 16px; }
+.summary.grid3 { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }

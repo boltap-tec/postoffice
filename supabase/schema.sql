@@ -128,17 +128,29 @@ create or replace view public.aadhar_station_list with (security_invoker = on) a
   from public.aadhar_stations s join public.offices o on o.id = s.office_ref;
 
 create table if not exists public.aadhar_entries (
-  id            uuid primary key default gen_random_uuid(),
-  station_ref   uuid not null references public.aadhar_stations on delete cascade,
-  division_id   uuid not null references public.divisions on delete cascade,
-  entry_date    date not null,
-  new_count     int  not null default 0 check (new_count   between 0 and 100000),
-  mbu_count     int  not null default 0 check (mbu_count   between 0 and 100000),
-  other_count   int  not null default 0 check (other_count between 0 and 100000),
-  total         int  generated always as (new_count + mbu_count + other_count) stored,
-  submitted_by  text,
-  submitted_at  timestamptz not null default now(),
-  updated_at    timestamptz not null default now(),
+  id              uuid primary key default gen_random_uuid(),
+  station_ref     uuid not null references public.aadhar_stations on delete cascade,
+  division_id     uuid not null references public.divisions on delete cascade,
+  entry_date      date not null,
+  -- Same five columns as the yearly report workbook.
+  new_count       int  not null default 0 check (new_count      between 0 and 100000),  -- New enrolment (free)
+  mbu_count       int  not null default 0 check (mbu_count      between 0 and 100000),  -- Mandatory without amount (free)
+  mbu_paid_count  int  not null default 0 check (mbu_paid_count between 0 and 100000),  -- Mandatory with amount (₹125)
+  bio_count       int  not null default 0 check (bio_count      between 0 and 100000),  -- Biometric update (₹125)
+  demo_count      int  not null default 0 check (demo_count     between 0 and 100000),  -- Demographic update (₹75)
+  total           int  generated always as (new_count + mbu_count + mbu_paid_count + bio_count + demo_count) stored,
+  -- Amounts, set by trigger: ₹125 = 105 GL + 10 CGST + 10 SGST, ₹75 = 63 + 6 + 6.
+  gl_amount       int  not null default 0,   -- Aadhaar GL 1201005500
+  cgst_amount     int  not null default 0,   -- CGST 8661003300
+  sgst_amount     int  not null default 0,   -- SGST 8661003400
+  amount          int  not null default 0,   -- total collected
+  -- Where the kit worked that day.
+  entry_place     text not null default 'Office' constraint aadhar_entries_place_chk check (entry_place in ('Office', 'Camp')),
+  camp_details    text not null default '',
+  camp_address    text not null default '',
+  submitted_by    text,
+  submitted_at    timestamptz not null default now(),
+  updated_at      timestamptz not null default now(),
   unique (station_ref, entry_date)
 );
 create index if not exists aadhar_div_date_idx on public.aadhar_entries (division_id, entry_date);
@@ -158,6 +170,10 @@ create or replace function public.aadhar_set_division() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
   select division_id into new.division_id from aadhar_stations where id = new.station_ref;
+  new.gl_amount   := 105 * (new.mbu_paid_count + new.bio_count) + 63 * new.demo_count;
+  new.cgst_amount :=  10 * (new.mbu_paid_count + new.bio_count) +  6 * new.demo_count;
+  new.sgst_amount :=  10 * (new.mbu_paid_count + new.bio_count) +  6 * new.demo_count;
+  new.amount      := new.gl_amount + new.cgst_amount + new.sgst_amount;
   if tg_op = 'UPDATE' then new.updated_at := now(); end if;
   return new;
 end $$;
@@ -340,14 +356,16 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 create or replace function public.get_aadhar_entry(p_station uuid, p_date date)
-returns table (new_count int, mbu_count int, other_count int, submitted_by text, updated_at timestamptz)
+returns table (new_count int, mbu_count int, mbu_paid_count int, bio_count int, demo_count int,
+               entry_place text, camp_details text, camp_address text, submitted_by text, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select new_count, mbu_count, other_count, submitted_by, updated_at
+  select new_count, mbu_count, mbu_paid_count, bio_count, demo_count, entry_place, camp_details, camp_address, submitted_by, updated_at
   from aadhar_entries where station_ref = p_station and entry_date = p_date
 $$;
 
 create or replace function public.submit_aadhar(
-  p_station uuid, p_date date, p_new int, p_mbu int, p_other int,
+  p_station uuid, p_date date, p_new int, p_mbu int, p_mbu_paid int, p_bio int, p_demo int,
+  p_place text default 'Office', p_camp_details text default '', p_camp_address text default '',
   p_name text default null, p_pin text default null)
 returns json
 language plpgsql security definer set search_path = public as $$
@@ -367,18 +385,29 @@ begin
   if p_date is null or p_date > today_ist() or p_date < today_ist() - 7 then
     raise exception 'Date must be today or within the last 7 days';
   end if;
-  if coalesce(p_new, -1) < 0 or coalesce(p_mbu, -1) < 0 or coalesce(p_other, -1) < 0 then
+  if coalesce(p_new, -1) < 0 or coalesce(p_mbu, -1) < 0 or coalesce(p_mbu_paid, -1) < 0
+     or coalesce(p_bio, -1) < 0 or coalesce(p_demo, -1) < 0 then
     raise exception 'Counts must be 0 or more';
   end if;
+  p_place := coalesce(nullif(trim(p_place), ''), 'Office');
+  if p_place not in ('Office', 'Camp') then raise exception 'Place must be Office or Camp'; end if;
+  if p_place = 'Camp' and (coalesce(trim(p_camp_details), '') = '' or coalesce(trim(p_camp_address), '') = '') then
+    raise exception 'Enter the camp details and camp address';
+  end if;
+  if p_place = 'Office' then p_camp_details := ''; p_camp_address := ''; end if;
 
-  insert into aadhar_entries (station_ref, division_id, entry_date, new_count, mbu_count, other_count, submitted_by)
-  values (p_station, v_div, p_date, p_new, p_mbu, p_other, left(nullif(trim(p_name), ''), 80))
+  insert into aadhar_entries (station_ref, division_id, entry_date, new_count, mbu_count, mbu_paid_count, bio_count, demo_count,
+                              entry_place, camp_details, camp_address, submitted_by)
+  values (p_station, v_div, p_date, p_new, p_mbu, p_mbu_paid, p_bio, p_demo,
+          p_place, left(trim(coalesce(p_camp_details, '')), 200), left(trim(coalesce(p_camp_address, '')), 300),
+          left(nullif(trim(p_name), ''), 80))
   on conflict (station_ref, entry_date) do update
-    set new_count = excluded.new_count, mbu_count = excluded.mbu_count,
-        other_count = excluded.other_count, submitted_by = excluded.submitted_by
+    set new_count = excluded.new_count, mbu_count = excluded.mbu_count, mbu_paid_count = excluded.mbu_paid_count,
+        bio_count = excluded.bio_count, demo_count = excluded.demo_count, entry_place = excluded.entry_place,
+        camp_details = excluded.camp_details, camp_address = excluded.camp_address, submitted_by = excluded.submitted_by
   returning * into v_row;
 
-  return json_build_object('ok', true, 'id', v_row.id, 'total', v_row.total);
+  return json_build_object('ok', true, 'id', v_row.id, 'total', v_row.total, 'amount', v_row.amount);
 end $$;
 
 -- Updated / not-updated list for one division and date (no counts; safe publicly).
@@ -397,15 +426,18 @@ $$;
 
 -- Superadmin overview: one row per division for a date.
 create or replace function public.aadhar_summary(p_date date)
-returns table (division_id uuid, division_name text, slug text, total_offices bigint,
-               updated bigint, new_total bigint, mbu_total bigint, other_total bigint)
+returns table (division_id uuid, division_name text, slug text, total_offices bigint, updated bigint,
+               new_total bigint, mbu_total bigint, mbu_paid_total bigint, bio_total bigint, demo_total bigint,
+               txn_total bigint, gl_total bigint, cgst_total bigint, sgst_total bigint, amount_total bigint)
 language plpgsql stable security definer set search_path = public as $$
 begin
   if not public.is_superadmin() then raise exception 'Not allowed'; end if;
   return query
   select d.id, d.name, d.slug,
          count(s.id), count(e.id),
-         coalesce(sum(e.new_count), 0), coalesce(sum(e.mbu_count), 0), coalesce(sum(e.other_count), 0)
+         coalesce(sum(e.new_count), 0), coalesce(sum(e.mbu_count), 0), coalesce(sum(e.mbu_paid_count), 0),
+         coalesce(sum(e.bio_count), 0), coalesce(sum(e.demo_count), 0), coalesce(sum(e.total), 0),
+         coalesce(sum(e.gl_amount), 0), coalesce(sum(e.cgst_amount), 0), coalesce(sum(e.sgst_amount), 0), coalesce(sum(e.amount), 0)
   from divisions d
   left join aadhar_stations s on s.division_id = d.id and s.active
   left join aadhar_entries e on e.station_ref = s.id and e.entry_date = p_date
@@ -417,7 +449,7 @@ grant select on public.aadhar_station_list to anon, authenticated;
 grant select on public.stock_balance to authenticated;
 grant execute on function public.division_public(text)                                 to anon, authenticated;
 grant execute on function public.get_aadhar_entry(uuid, date)                          to anon, authenticated;
-grant execute on function public.submit_aadhar(uuid, date, int, int, int, text, text) to anon, authenticated;
+grant execute on function public.submit_aadhar(uuid, date, int, int, int, int, int, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.aadhar_status(uuid, date)                              to anon, authenticated;
 grant execute on function public.aadhar_summary(date)                                   to authenticated;
 
