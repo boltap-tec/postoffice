@@ -46,7 +46,9 @@ export default function PublicEntry() {
 }
 
 function OfficePicker({ offices, onPick }) {
-  const [sub, setSub] = useState('')
+  // Keep the chosen sub division while moving from office to office.
+  const [sub, setSubState] = useState(() => sessionStorage.getItem('po.pickSub') || '')
+  const setSub = (v) => { setSubState(v); sessionStorage.setItem('po.pickSub', v) }
   const [q, setQ] = useState('')
   const subs = useMemo(() => [...new Set(offices.map((o) => o.sub_division))].filter(Boolean).sort(), [offices])
   const list = offices.filter((o) => (!sub || o.sub_division === sub) &&
@@ -134,29 +136,30 @@ function UpdateForm({ division, offices }) {
     localStorage.setItem('po.name', name)
     if (pin) localStorage.setItem(`po.pin.${division.slug}`, pin)
     setDone({ office, date, ...v, total, ...amounts })
+    setOffice(null)
+    setV(EMPTY)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  if (done) {
+  // After saving, go straight back to "Find your office" so the next office can be updated.
+  if (!office) {
     return (
-      <div className="card success">
-        <div className="tick">✓</div>
-        <h2>Updated successfully</h2>
-        <p><b>{done.office.office_name}</b>{done.office.station_id ? ` · ${done.office.station_id}` : ''}<br />{fmtDate(done.date)}</p>
-        <p className="muted">{done.entry_place === 'Camp' ? `Camp: ${done.camp_details} · ${done.camp_address}` : 'In office'}</p>
-        <div className="grid3 summary">
-          {COUNT_FIELDS.map((f) => <div key={f.key}><b>{done[f.key]}</b><span>{f.short}</span></div>)}
-          <div><b>{done.total}</b><span>Total transactions</span></div>
-        </div>
-        <AmountBox a={done} />
-        <div className="row gap center-row">
-          <button className="btn" onClick={() => setDone(null)}>Edit again</button>
-          <button className="btn" onClick={() => { setDone(null); setOffice(null); localStorage.removeItem(key) }}>Another office</button>
-        </div>
-      </div>
+      <>
+        {done && (
+          <div className="done-banner">
+            <div className="tick">✓</div>
+            <div className="grow">
+              <b>Updated successfully</b>
+              <div className="small">{done.office.office_name}{done.office.station_id ? ` · ${done.office.station_id}` : ''} · {fmtDate(done.date)}</div>
+              <div className="small muted">{done.entry_place === 'Camp' ? 'Camp' : 'In office'} · {done.total} transactions · {rupees(done.amount)}</div>
+            </div>
+            <button className="btn sm" onClick={() => pickOffice(done.office)}>Edit</button>
+          </div>
+        )}
+        <OfficePicker offices={offices} onPick={pickOffice} />
+      </>
     )
   }
-
-  if (!office) return <OfficePicker offices={offices} onPick={pickOffice} />
 
   return (
     <form className="card" onSubmit={submit}>

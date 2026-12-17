@@ -228,3 +228,10 @@ table.lines select, table.lines input { width: 100%; }
 .amount-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 14px; }
 .amount-row.grand { border-top: 1px solid #dfe3ea; margin-top: 4px; padding-top: 6px; font-size: 16px; }
 .summary.grid3 { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+
+/* Aadhaar performance */
+.bar.blue .bar-fill { background: #4a86d4; }
+tr.total-row td { background: #f3f5f8; border-top: 2px solid var(--line); font-weight: 700; }
+.pill.warn { background: #fff7e6; color: #a86a00; }
+.done-banner { display: flex; gap: 12px; align-items: center; background: var(--ok-bg); border: 1px solid #b9e2c6; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.done-banner .tick { width: 40px; height: 40px; line-height: 40px; font-size: 22px; margin: 0; flex: none; background: #fff; }

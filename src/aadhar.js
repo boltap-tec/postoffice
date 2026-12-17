@@ -50,3 +50,49 @@ export function entryColumns(e) {
   for (const f of AMOUNT_FIELDS) row[f.label] = e?.[f.key] ?? ''
   return row
 }
+
+// ---- Performance over a date range ----
+
+export const pct = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0)
+
+export function daysInRange(from, to) {
+  return Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1)
+}
+
+// One row per station with its entries in the range summed.
+export function officeRows(stations, entries) {
+  const by = {}
+  for (const e of entries) (by[e.station_ref] ||= []).push(e)
+  return stations.map((o) => {
+    const list = by[o.id] || []
+    return {
+      ...o, list, entry: list[list.length - 1] || null, days: list.length,
+      camps: list.filter((e) => e.entry_place === 'Camp').length, t: sumEntries(list),
+    }
+  })
+}
+
+// Performance of a set of office rows over `days` days.
+// updated = updated every day, missed = missed at least one day,
+// nil = no transactions at all in the range (updated with 0, or not updated).
+export function statsOf(rows, days, key = '') {
+  const offices = rows.length
+  const updatedDays = rows.reduce((a, r) => a + Math.min(r.days, days), 0)
+  const full = rows.filter((r) => r.days >= days).length
+  const nil = rows.filter((r) => !r.t.total).length
+  return {
+    key, offices, full, missed: offices - full, nil, active: offices - nil, updatedDays,
+    updPct: pct(updatedDays, offices * days), perfPct: pct(offices - nil, offices),
+    t: sumEntries(rows.map((r) => r.t)),
+  }
+}
+
+export function groupStats(rows, keyOf, days) {
+  const m = new Map()
+  for (const r of rows) {
+    const k = keyOf(r) || ''
+    if (!m.has(k)) m.set(k, [])
+    m.get(k).push(r)
+  }
+  return [...m].map(([k, list]) => statsOf(list, days, k)).sort((a, b) => String(a.key).localeCompare(String(b.key)))
+}

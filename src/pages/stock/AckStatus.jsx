@@ -10,6 +10,7 @@ function Inner({ divisionId }) {
   const lk = useLookups(divisionId, ['items', 'offices'])
   const [show, setShow] = useState('pending')
   const [from, setFrom] = useState(finYearStart())
+  const [to, setTo] = useState(todayIST())
   const [q, setQ] = useState('')
   const [rows, setRows] = useState(null)
   const [marking, setMarking] = useState(null)
@@ -20,13 +21,13 @@ function Inner({ divisionId }) {
     try {
       setRows(await fetchAll(() => {
         let qb = supabase.from('stock_issues').select('id, indent_date, indent_no, office_ref, item_ref, qty, ack_received, ack_date')
-          .eq('division_id', divisionId).gte('indent_date', from)
+          .eq('division_id', divisionId).gte('indent_date', from).lte('indent_date', to)
         if (show === 'pending') qb = qb.eq('ack_received', false)
         if (show === 'received') qb = qb.eq('ack_received', true)
         return qb.order('indent_date', { ascending: false }).order('id')
       }))
     } catch (e) { fail(e) }
-  }, [divisionId, show, from])
+  }, [divisionId, show, from, to])
   useEffect(() => { load() }, [load])
 
   const offices = lk.byId('offices'), items = lk.byId('items')
@@ -83,7 +84,8 @@ function Inner({ divisionId }) {
             <button key={k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{l}</button>
           ))}
         </div>
-        <div className="field" style={{ margin: 0 }}><label>Indents from</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <div className="field" style={{ margin: 0 }}><label>Indents from</label><input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></div>
+        <div className="field" style={{ margin: 0 }}><label>To</label><input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></div>
         <input className="grow" placeholder="Search office / S.O" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn" onClick={doExport}>Export</button>
       </div>
