@@ -53,19 +53,23 @@ const idKey = (v) => {
   return Number.isFinite(n) && n > 0 ? String(Math.round(n)) : ''
 }
 
-// Master rows -> compact master { division, offices: { id: [subDiv, typeCode] } }
-export function parseMaster(rows) {
+// Office Details rows (public.offices: office_id, office_type, sub_division) -> master
+// { division, offices: { id: [subDiv, officeType] }, count, skipped }.
+// Offices without a Sub Division can't be placed in any table, so they are left out.
+export function masterFromOffices(rows, divisionName) {
   const offices = {}
-  let division = ''
-  for (const r of rows) {
-    const id = idKey(col(r, 'office_id'))
-    const sub = String(col(r, 'sub_division_name') ?? '').trim()
-    if (!id || !sub) continue
-    offices[id] = [sub, String(col(r, 'office_type_code') ?? '').trim().toUpperCase()]
-    division ||= String(col(r, 'division_name') ?? '').trim()
+  let skipped = 0
+  for (const o of rows) {
+    const id = idKey(o.office_id)
+    const sub = String(o.sub_division ?? '').trim()
+    if (!id || !sub) { skipped++; continue }
+    offices[id] = [sub, String(o.office_type ?? '').trim().toUpperCase()]
   }
-  if (!Object.keys(offices).length) throw new Error('Master file has no office_id / sub_division_name columns')
-  return { division: division || 'Division', offices }
+  const name = String(divisionName || '').trim()
+  return {
+    division: /division$/i.test(name) ? name : `${name} Division`, // titles read "MMU Perambalur Division"
+    offices, count: Object.keys(offices).length, skipped,
+  }
 }
 
 // The five daily files. Each is recognised from its file name.

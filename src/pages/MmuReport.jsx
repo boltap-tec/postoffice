@@ -5,62 +5,47 @@ import { useActiveDivision } from '../hooks'
 import { fetchAll, todayIST, errMsg } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
-import { INPUTS, guessInput, readTable, parseMaster, buildReport } from '../mmu/report'
+import { INPUTS, guessInput, readTable, masterFromOffices, buildReport } from '../mmu/report'
 import { drawPoster, canvasBlob, xlsxBlob, saveBlob } from '../mmu/render'
 
 // MMU Daily Report. Report-only: the day's files are read in the browser and the
 // reports are downloaded. Nothing is uploaded or saved to Supabase.
-// Only the master office list (office id -> sub division / type) is remembered on this device.
-
-const MASTER_KEY = 'mmu.master'
-
-function loadSavedMaster() {
-  try { return JSON.parse(localStorage.getItem(MASTER_KEY)) } catch { return null }
-}
+// The master list (office id -> sub division / office type) is built automatically
+// from the division's Office Details, which are only read.
 
 export default function MmuReport() {
   const ctx = useActiveDivision()
-  const [source, setSource] = useState(() => localStorage.getItem('mmu.source') || 'file')
-  const [fileMaster, setFileMaster] = useState(loadSavedMaster)
-  const [portalMaster, setPortalMaster] = useState(null)
+  const [master, setMaster] = useState(null)
+  const [masterState, setMasterState] = useState('idle') // idle | loading | ready | empty
   const [files, setFiles] = useState({}) // key -> File
   const [date, setDate] = useState(todayIST())
   const [report, setReport] = useState(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState(null)
   const [view, setView] = useState('mmu')
-  const master = source === 'file' ? fileMaster : portalMaster
+  const divName = ctx.division?.name || ''
 
-  useEffect(() => { localStorage.setItem('mmu.source', source) }, [source])
-
-  // Office Details from the portal (read only) as master.
   useEffect(() => {
-    if (source !== 'portal' || !ctx.divisionId) { setPortalMaster(null); return }
-    fetchAll(() => supabase.from('offices').select('office_id, office_type, sub_division').eq('division_id', ctx.divisionId).order('office_id'))
+    setMaster(null); setReport(null)
+    if (!ctx.divisionId || !divName) { setMasterState('idle'); return }
+    setMasterState('loading')
+    fetchAll(() => supabase.from('offices').select('office_id, office_type, sub_division')
+      .eq('division_id', ctx.divisionId).order('office_id'))
       .then((rows) => {
-        const offices = {}
-        for (const o of rows) if (o.office_id && o.sub_division) offices[String(Number(o.office_id) || o.office_id)] = [o.sub_division, (o.office_type || '').toUpperCase()]
-        setPortalMaster(Object.keys(offices).length ? { division: ctx.division?.name || 'Division', offices } : null)
+        const m = masterFromOffices(rows, divName)
+        setMaster(m)
+        setMasterState(m.count ? 'ready' : 'empty')
       })
-      .catch((e) => setToast({ type: 'err', text: errMsg(e) }))
-  }, [source, ctx.divisionId, ctx.division?.name])
+      .catch((e) => { setMasterState('idle'); setToast({ type: 'err', text: errMsg(e) }) })
+  }, [ctx.divisionId, divName])
 
   const masterInfo = useMemo(() => {
-    if (!master) return null
+    if (!master?.count) return null
     const subs = {}
-    for (const [s] of Object.values(master.offices)) subs[s] = (subs[s] || 0) + 1
-    return { n: Object.keys(master.offices).length, subs: Object.entries(subs).sort() }
+    let bo = 0
+    for (const [s, t] of Object.values(master.offices)) { subs[s] = (subs[s] || 0) + 1; if (t === 'BPO') bo++ }
+    return { subs: Object.entries(subs).sort(), bo }
   }, [master])
-
-  const pickMaster = async (file) => {
-    if (!file) return
-    try {
-      const m = parseMaster(await readTable(file))
-      localStorage.setItem(MASTER_KEY, JSON.stringify(m))
-      setFileMaster(m)
-      setToast({ text: `Master loaded: ${Object.keys(m.offices).length} offices` })
-    } catch (e) { setToast({ type: 'err', text: errMsg(e) }) }
-  }
 
   const addFiles = (list, forced) => {
     const next = { ...files }
@@ -74,7 +59,7 @@ export default function MmuReport() {
   }
 
   const missing = INPUTS.filter((i) => !files[i.key])
-  const ready = master && !missing.length && date
+  const ready = masterState === 'ready' && !missing.length && date
 
   const generate = async () => {
     setBusy(true); setReport(null)
@@ -95,25 +80,25 @@ export default function MmuReport() {
       <p className="muted small" style={{ marginTop: -6 }}>Report only — files are read on this device and nothing is saved to the server.</p>
 
       <div className="card">
-        <h3>1. Master data (office → sub division)</h3>
-        <div className="row wrap gap" style={{ marginBottom: 10 }}>
-          <label className="row gap"><input type="radio" checked={source === 'file'} onChange={() => setSource('file')} /> Master data file</label>
-          <label className="row gap"><input type="radio" checked={source === 'portal'} onChange={() => setSource('portal')} /> Office Details in this portal</label>
-        </div>
-        {source === 'file' ? (
-          <div className="row wrap gap" style={{ alignItems: 'center' }}>
-            <label className="btn">
-              {fileMaster ? 'Change master file' : 'Choose Master data .xls'}
-              <input type="file" accept=".xls,.xlsx,.csv,.htm,.html" hidden onChange={(e) => { pickMaster(e.target.files[0]); e.target.value = '' }} />
-            </label>
-            <span className="muted small">Loaded once and remembered on this device.</span>
-          </div>
-        ) : <DivisionPicker ctx={ctx} />}
-        {masterInfo ? (
-          <p className="small" style={{ marginBottom: 0 }}>
-            <b>{master.division}</b> — {masterInfo.n} offices · {masterInfo.subs.map(([s, n]) => `${s} (${n})`).join(', ')}
+        <h3>1. Division</h3>
+        <DivisionPicker ctx={ctx} />
+        {masterState === 'loading' && <p className="muted small" style={{ margin: 0 }}>Loading Office Details…</p>}
+        {masterState === 'idle' && <p className="muted small" style={{ margin: 0 }}>{ctx.canPick ? 'Select a division.' : 'Your account has no division yet.'}</p>}
+        {masterState === 'empty' && (
+          <p className="small" style={{ margin: 0, color: 'var(--bad)' }}>
+            No offices with a Sub Division found in <Link to="/offices">Office Details</Link> for this division. Add or import them there first.
           </p>
-        ) : <p className="muted small" style={{ marginBottom: 0 }}>{source === 'file' ? 'No master file loaded yet.' : ctx.divisionId ? 'No offices with sub division found for this division.' : 'Select a division.'}</p>}
+        )}
+        {masterInfo && (
+          <>
+            <p className="small" style={{ margin: 0 }}>
+              Offices from <Link to="/offices">Office Details</Link>: <b>{master.count}</b> ({masterInfo.bo} BO) ·{' '}
+              {masterInfo.subs.map(([s, n]) => `${s} (${n})`).join(', ')}
+            </p>
+            {master.skipped > 0 && <p className="muted small" style={{ margin: '4px 0 0' }}>{master.skipped} office(s) without a Sub Division are left out.</p>}
+            {!masterInfo.bo && <p className="small" style={{ margin: '4px 0 0', color: 'var(--bad)' }}>No office has Office Type "BPO" — the "AT BO" tables will be empty.</p>}
+          </>
+        )}
       </div>
 
       <div className="card">
@@ -144,7 +129,7 @@ export default function MmuReport() {
           <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setReport(null) }} />
         </div>
         <button className="btn primary" disabled={!ready || busy} onClick={generate}>{busy ? 'Generating…' : 'Generate report'}</button>
-        {!ready && <span className="muted small">{!master ? 'Load the master data first.' : missing.length ? `Missing: ${missing.map((m) => m.label).join(', ')}` : ''}</span>}
+        {!ready && <span className="muted small">{masterState !== 'ready' ? 'Select a division with Office Details first.' : missing.length ? `Missing: ${missing.map((m) => m.label).join(', ')}` : ''}</span>}
       </div>
 
       {report && <Results report={report} view={view} setView={setView} onToast={setToast} />}
