@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../../supabase'
 import StockShell from './StockShell'
+import { useCanEdit } from '../../auth'
 import { useLookups } from './lookups'
 import { fetchAll, fmtDate, fmtNum, todayIST, finYearStart, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
 
 function Inner({ divisionId }) {
+  const canEdit = useCanEdit()
   const lk = useLookups(divisionId, ['items', 'offices'])
   const [show, setShow] = useState('pending')
   const [from, setFrom] = useState(finYearStart())
@@ -93,7 +95,7 @@ function Inner({ divisionId }) {
         <div className="table-wrap" style={{ maxHeight: '68vh' }}>
           {!rows ? <p className="muted center-text">Loading…</p> : (
             <table>
-              <thead><tr><th className="num">Ack_not_Rec</th><th>Office_Name</th><th>Indent_Date</th><th className="num">Indent_No</th><th>Sub_Office_Name</th><th>Items</th><th>Ack_Status</th><th></th></tr></thead>
+              <thead><tr><th className="num">Ack_not_Rec</th><th>Office_Name</th><th>Indent_Date</th><th className="num">Indent_No</th><th>Sub_Office_Name</th><th>Items</th><th>Ack_Status</th>{canEdit && <th></th>}</tr></thead>
               <tbody>
                 {groups.map((g) => {
                   const o = offices[g.office_ref] || {}
@@ -104,11 +106,11 @@ function Inner({ divisionId }) {
                       <td><b>{o.office_name}</b></td><td>{fmtDate(g.indent_date)}</td><td className="num">{g.indent_no}</td><td>{o.sub_office_name}</td>
                       <td>{g.lines.map((l) => `${items[l.item_ref]?.name} – ${fmtNum(l.qty, 0)} ${items[l.item_ref]?.unit_type || ''}`).join(', ')}</td>
                       <td>{pend ? <span className="pill bad">Not received</span> : <span className="pill ok">Received {fmtDate(g.lines[0].ack_date)}</span>}</td>
-                      <td className="right nowrap">
+                      {canEdit && <td className="right nowrap">
                         {pend
                           ? <button className="btn sm primary" onClick={() => setMarking(g)}>Mark received</button>
                           : <button className="btn sm" onClick={() => setAck(g.lines.map((l) => l.id), false)}>Undo</button>}
-                      </td>
+                      </td>}
                     </tr>
                   )
                 })}

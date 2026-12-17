@@ -4,16 +4,31 @@ import { supabase, mobileToEmail } from './supabase'
 const AuthCtx = createContext(null)
 export const useAuth = () => useContext(AuthCtx)
 
+export const LEVEL_RANK = { view: 1, edit: 2, admin: 3 }
+export const LEVEL_LABEL = { view: 'View', edit: 'Edit', admin: 'Admin' }
+
+// The module a screen belongs to, set by the route (see App.jsx).
+export const ModuleCtx = createContext(null)
+// true when the user may change data on the current screen's module.
+export function useCanEdit() {
+  const m = useContext(ModuleCtx)
+  const { levelOf } = useAuth()
+  return m ? levelOf(m) >= 2 : true
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [access, setAccess] = useState({})
   const [loading, setLoading] = useState(true)
 
   const loadProfile = useCallback(async (s) => {
-    if (!s) { setProfile(null); return }
-    const { data } = await supabase.from('profiles')
-      .select('id, mobile, full_name, role, division_id, divisions(id, name, slug)')
-      .eq('id', s.user.id).single()
+    if (!s) { setProfile(null); setAccess({}); return }
+    const [{ data }, { data: rights }] = await Promise.all([
+      supabase.from('profiles').select('id, mobile, full_name, role, division_id, divisions(id, name, slug)').eq('id', s.user.id).single(),
+      supabase.from('module_access').select('module_key, level').eq('user_id', s.user.id),
+    ])
+    setAccess(Object.fromEntries((rights || []).map((r) => [r.module_key, r.level])))
     setProfile(data || null)
   }, [])
 
@@ -37,8 +52,21 @@ export function AuthProvider({ children }) {
   const signOut = () => supabase.auth.signOut()
 
   const isSuper = profile?.role === 'superadmin'
+  // Division admin: full rights on every module of their own division.
+  const isDivAdmin = profile?.role === 'admin' && !!profile?.division_id
+  // 0 none, 1 view, 2 edit, 3 admin
+  const levelOf = (m) => (isSuper || isDivAdmin ? 3 : profile?.division_id ? LEVEL_RANK[access[m]] || 0 : 0)
+  const canView = (m) => levelOf(m) >= 1
+  const canEdit = (m) => levelOf(m) >= 2
+  const adminModules = Object.keys(access).filter((m) => access[m] === 'admin')
+  const canManageUsers = isSuper || isDivAdmin || (!!profile?.division_id && adminModules.length > 0)
+  const roleLabel = isSuper ? 'Superadmin' : isDivAdmin ? 'Division admin' : adminModules.length ? 'Module admin' : 'User'
+
   return (
-    <AuthCtx.Provider value={{ session, profile, loading, isSuper, signIn, signOut, reloadProfile: () => loadProfile(session) }}>
+    <AuthCtx.Provider value={{
+      session, profile, loading, isSuper, isDivAdmin, access, levelOf, canView, canEdit, canManageUsers, roleLabel,
+      signIn, signOut, reloadProfile: () => loadProfile(session),
+    }}>
       {children}
     </AuthCtx.Provider>
   )

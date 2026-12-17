@@ -53,6 +53,9 @@ export const IT_GROUPS = [
   },
 ]
 
+// Screens that only add or change data: hidden for View-only users.
+export const EDIT_ONLY = ['/it/assets/new', '/it/import', '/it/services?new=1', '/it/transfers?new=1']
+
 export const QUICK_ACTIONS = [
   ['/it/assets/new', 'Add asset', 'plus', 'blue'],
   ['/it/assets', 'Find an asset', 'search', 'blue'],

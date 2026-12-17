@@ -1,12 +1,13 @@
 import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { configured } from './supabase'
-import { AuthProvider, useAuth } from './auth'
+import { AuthProvider, useAuth, ModuleCtx } from './auth'
 import Layout from './components/Layout'
 import Credit from './components/Credit'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import Divisions from './pages/Divisions'
+import Users from './pages/Users'
 import Offices from './pages/Offices'
 import AadharDashboard from './pages/AadharDashboard'
 import AadharReport from './pages/AadharReport'
@@ -28,30 +29,50 @@ const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}
 
 // IT Asset Desk (System Admin module)
 const IT_ROUTES = [
-  ['', itPage('ItHome')], ['assets', itPage('Assets')], ['assets/new', itPage('AssetForm')], ['assets/:id', itPage('AssetView')],
-  ['assets/:id/edit', itPage('AssetForm')], ['stock', itPage('Assets', 'InStock')],
+  ['', itPage('ItHome')], ['assets', itPage('Assets')], ['assets/new', itPage('AssetForm'), true], ['assets/:id', itPage('AssetView')],
+  ['assets/:id/edit', itPage('AssetForm'), true], ['stock', itPage('Assets', 'InStock')],
   ['transfers', itPage('ActionLog', 'Transfers')], ['status-changes', itPage('ActionLog', 'StatusChanges')],
   ['services', itPage('ActionLog', 'Services')], ['refills', itPage('ActionLog', 'Refills')],
   ['requirements', itPage('Lists', 'Requirements')], ['tasks', itPage('Lists', 'Tasks')], ['issues', itPage('Lists', 'Issues')],
   ['aadhaar', itPage('Lists', 'AadhaarKits')], ['network', itPage('Lists', 'Network')], ['updates', itPage('Lists', 'UpdateTracker')],
   ['categories', itPage('Lists', 'Categories')], ['statuses', itPage('Lists', 'Statuses')],
   ['report/office', itPage('Reports', 'OfficeAssetReport')], ['report/product', itPage('Reports', 'ProductWiseReport')],
-  ['report/cost', itPage('Reports', 'CostReportPage')], ['import', itPage('ItImport')],
+  ['report/cost', itPage('Reports', 'CostReportPage')], ['import', itPage('ItImport'), true],
 ]
 
 const STOCK_ROUTES = [
   ['', StockHome], ['vendors', Vendors], ['items', Items], ['accounts', AccountCodes], ['purchases', Purchases],
   ['indents', SaleIndent], ['ack', AckStatus], ['main', MainStock], ['invoice', InvoiceReport],
-  ['purchase-report', PurchaseReport], ['import', StockImport],
+  ['purchase-report', PurchaseReport], ['import', StockImport, true],
 ]
 
-function Protected({ children, superOnly }) {
-  const { session, profile, loading, isSuper } = useAuth()
+// module: the screen belongs to that module (needs View); edit: the screen only changes data (needs Edit).
+function Protected({ children, superOnly, module, edit, users }) {
+  const { session, profile, loading, isSuper, levelOf, canManageUsers } = useAuth()
   if (loading) return <div className="center loading"><span className="spinner" />Loading…</div>
   if (!session) return <Navigate to="/login" replace />
   if (!profile) return <div className="center loading"><span className="spinner" />Loading profile…</div>
   if (superOnly && !isSuper) return <Navigate to="/" replace />
-  return <Layout><Suspense fallback={<div className="loading"><span className="spinner" />Loading…</div>}>{children}</Suspense></Layout>
+  if (users && !canManageUsers) return <Navigate to="/" replace />
+  const blocked = module && levelOf(module) < (edit ? 2 : 1)
+  return (
+    <Layout>
+      <ModuleCtx.Provider value={module || null}>
+        {blocked ? <NoAccess edit={edit && levelOf(module) >= 1} /> : (
+          <Suspense fallback={<div className="loading"><span className="spinner" />Loading…</div>}>{children}</Suspense>
+        )}
+      </ModuleCtx.Provider>
+    </Layout>
+  )
+}
+
+function NoAccess({ edit }) {
+  return (
+    <div className="card warn">
+      {edit ? 'You have view-only access to this module, so this screen is not available.' : 'You do not have access to this module.'}{' '}
+      Ask your division admin or the module admin for access.
+    </div>
+  )
 }
 
 function NotConfigured() {
@@ -74,14 +95,15 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/d/:slug" element={<PublicEntry />} />
         <Route path="/" element={<Protected><Home /></Protected>} />
-        <Route path="/aadhar" element={<Protected><AadharDashboard /></Protected>} />
-        <Route path="/aadhar/report" element={<Protected><AadharReport /></Protected>} />
+        <Route path="/aadhar" element={<Protected module="aadhar"><AadharDashboard /></Protected>} />
+        <Route path="/aadhar/report" element={<Protected module="aadhar"><AadharReport /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />
-        {STOCK_ROUTES.map(([p, C]) => <Route key={p} path={`/stock/${p}`} element={<Protected><C /></Protected>} />)}
-        {IT_ROUTES.map(([p, C]) => <Route key={p} path={`/it/${p}`} element={<Protected><C /></Protected>} />)}
+        {STOCK_ROUTES.map(([p, C, edit]) => <Route key={p} path={`/stock/${p}`} element={<Protected module="stock" edit={edit}><C /></Protected>} />)}
+        {IT_ROUTES.map(([p, C, edit]) => <Route key={p} path={`/it/${p}`} element={<Protected module="system_admin" edit={edit}><C /></Protected>} />)}
         <Route path="/divisions" element={<Protected superOnly><Divisions /></Protected>} />
+        <Route path="/users" element={<Protected users><Users /></Protected>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       <Credit />

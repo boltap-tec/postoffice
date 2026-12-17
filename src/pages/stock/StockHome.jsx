@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import StockShell from './StockShell'
 import Icon from '../../components/Icon'
+import { useCanEdit } from '../../auth'
 
 const GROUPS = [
   { title: 'Purchase', tone: 'tone-blue', links: [['vendors', 'Vendor', 'truck'], ['items', 'Item Details', 'tag'], ['purchases', 'Stock Purchase', 'cart'], ['accounts', 'Account Code Details', 'rupee']] },
@@ -11,6 +12,7 @@ const GROUPS = [
 ]
 
 export default function StockHome() {
+  const canEdit = useCanEdit()
   return (
     <StockShell>
       {() => (
@@ -19,7 +21,7 @@ export default function StockHome() {
             <div key={g.title} style={{ marginBottom: 6 }}>
               <div className="section-title">{g.title}</div>
               <div className="tiles">
-                {g.links.map(([to, label, icon]) => (
+                {g.links.filter(([to]) => canEdit || to !== 'import').map(([to, label, icon]) => (
                   <Link key={to} to={to.startsWith('/') ? to : `/stock/${to}`} className={`tile compact ${g.tone}`}>
                     <span className="icon-badge"><Icon name={icon} size={20} /></span>
                     <div className="tile-title">{label}</div>

@@ -4,7 +4,8 @@ import { supabase } from '../../supabase'
 import { fetchAll, errMsg } from '../../utils'
 import Icon from '../../components/Icon'
 import ItShell from './ItShell'
-import { IT_GROUPS, QUICK_ACTIONS } from './menu'
+import { IT_GROUPS, QUICK_ACTIONS, EDIT_ONLY } from './menu'
+import { useCanEdit } from '../../auth'
 import { assetKinder, daysSince } from './data'
 
 const count = (table, divisionId, f = (q) => q) =>
@@ -40,6 +41,8 @@ function useDashboard(divisionId) {
 }
 
 function Dashboard({ divisionId }) {
+  const canEdit = useCanEdit()
+  const allowed = (to) => canEdit || !EDIT_ONLY.includes(to)
   const nav = useNavigate()
   const [q, setQ] = useState('')
   const { d, err } = useDashboard(divisionId)
@@ -72,7 +75,7 @@ function Dashboard({ divisionId }) {
       </div>
 
       <div className="it-quick">
-        {QUICK_ACTIONS.map(([to, label, icon, tone]) => (
+        {QUICK_ACTIONS.filter(([to]) => allowed(to)).map(([to, label, icon, tone]) => (
           <Link key={to} to={to} className={`it-qa tone-${tone}-v`}><span className="it-badge"><Icon name={icon} size={20} /></span>{label}</Link>
         ))}
       </div>
@@ -96,7 +99,7 @@ function Dashboard({ divisionId }) {
               <span className="it-badge" style={{ width: 44, height: 44 }}><Icon name={g.icon} size={22} /></span>
               <div><h3>{g.title}</h3><div className="muted small">{g.blurb}</div></div>
             </div>
-            {g.items.map(([to, label]) => <Link key={to} to={to}>{label}<Icon name="arrow" size={16} /></Link>)}
+            {g.items.filter(([to]) => allowed(to)).map(([to, label]) => <Link key={to} to={to}>{label}<Icon name="arrow" size={16} /></Link>)}
           </article>
         ))}
       </div>

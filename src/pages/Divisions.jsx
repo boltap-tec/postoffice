@@ -37,7 +37,7 @@ export default function Divisions() {
     reload(); ok('Division deleted')
   }
 
-  const unassigned = admins.filter((a) => a.role !== 'superadmin' && !a.division_id)
+  const unassigned = admins.filter((a) => a.role === 'admin' && !a.division_id)
 
   return (
     <>
@@ -57,7 +57,7 @@ export default function Divisions() {
       {divisions.length === 0 && <p className="muted">No divisions yet. Add your first division above.</p>}
 
       {divisions.map((d) => {
-        const divAdmins = admins.filter((a) => a.division_id === d.id)
+        const divAdmins = admins.filter((a) => a.division_id === d.id && a.role === 'admin')
         const open = openId === d.id
         return (
           <div className="card" key={d.id}>

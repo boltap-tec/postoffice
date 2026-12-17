@@ -6,10 +6,10 @@ const NAV = [
   ['/', 'Home', 'home', true],
   ['/offices', 'Office Details', 'office'],
   ['/map', 'Map', 'map'],
-  ['/aadhar', 'Aadhaar Dashboard', 'chart', true],
-  ['/aadhar/report', 'Aadhaar Report', 'report'],
-  ['/stock', 'Stock Branch', 'box'],
-  ['/it', 'IT Asset Desk', 'cpu'],
+  ['/aadhar', 'Aadhaar Dashboard', 'chart', true, 'aadhar'],
+  ['/aadhar/report', 'Aadhaar Report', 'report', false, 'aadhar'],
+  ['/stock', 'Stock Branch', 'box', false, 'stock'],
+  ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
   ['/mmu', 'MMU Report', 'truck'],
 ]
 
@@ -18,9 +18,9 @@ function initials(name) {
 }
 
 export default function Layout({ children }) {
-  const { profile, isSuper, signOut } = useAuth()
+  const { profile, isSuper, signOut, canView, canManageUsers, roleLabel } = useAuth()
   const name = profile.full_name || profile.mobile
-  const role = isSuper ? 'Superadmin' : profile.divisions?.name || 'No division'
+  const role = isSuper ? 'Superadmin' : `${roleLabel} · ${profile.divisions?.name || 'No division'}`
   const logout = () => { if (window.confirm('Log out of the portal?')) signOut() }
   return (
     <div className="app">
@@ -42,10 +42,11 @@ export default function Layout({ children }) {
         </div>
       </header>
       <nav className="nav no-print">
-        {NAV.map(([to, label, icon, end]) => (
+        {NAV.filter((n) => !n[4] || canView(n[4])).map(([to, label, icon, end]) => (
           <NavLink key={to} to={to} end={end}><Icon name={icon} size={17} />{label}</NavLink>
         ))}
         {isSuper && <NavLink to="/divisions"><Icon name="users" size={17} />Divisions &amp; Admins</NavLink>}
+        {canManageUsers && <NavLink to="/users"><Icon name="users" size={17} />Users &amp; Access</NavLink>}
       </nav>
       <main className="main">{children}</main>
     </div>

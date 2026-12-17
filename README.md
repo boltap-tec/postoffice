@@ -9,6 +9,7 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 |---|---|
 | **Superadmin** (mobile `9626262427`) | Logs in, creates divisions, creates one admin per division, sees every division's dashboard. |
 | **Division admin** | Logs in with their mobile + password. Uploads/edits the office list, runs the Aadhaar dashboard and the **Stock Branch** for **their division only**, shares the division link. |
+| **Module user** | Logs in with mobile + password. Gets **View**, **Edit** or **Admin** on single modules (Aadhaar, Stock Branch, System Admin) of one division. A module **Admin** can add users and give them View / Edit on that module. Set up from **Users & Access**. |
 | **Office staff** | **No login.** Open the division link (e.g. `https://your-app.vercel.app/d/namakkal`), filter by Sub Division, search their office, see the Station ID, and enter today's **New / MBU / Other** counts. The phone remembers their office for next time. |
 
 ### Modules
@@ -24,6 +25,14 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
   - *Reports*: Sale Invoice Report (Office_Wise / Item_Wise / Both, filter by SO/HO, office, item, dates) with **Print_Invoice** (one A4 page per indent), Purchase Report (by item / vendor / account code).
   - *Import from Excel*: upload the existing stock workbook (Office_Details, Vendor, Item_Details, Account_Code_Details, Stock_Purchase, Stock_Sales sheets) to bring all old records in. Safe to repeat.
 - **System Admin**: shown as "Coming soon".
+
+### Users & module access
+**Users & Access** (menu) is open to the superadmin, division admins and module admins.
+- **View**: can open the module and its reports, but not add, change or delete anything.
+- **Edit**: can also add, change and delete records in that module.
+- **Admin**: can also create users in the division and give them View / Edit on that module. Only the division admin or superadmin can give Admin.
+- Division admins keep full access to every module of their division. The rules are enforced in the database, not just hidden in the screens.
+- Existing databases: run `supabase/module-access.sql` once (after `schema.sql` and `it-inventory.sql`).
 
 ### Map
 **Map** (menu and Home tile) shows every office of the division on a map, coloured by type (H.O, S.O, B.O, Sub Division, Division). Made for field visits:

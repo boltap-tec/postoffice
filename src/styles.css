@@ -329,6 +329,52 @@ tr.total-row td { background: #f3f5f8; border-top: 2px solid var(--line); font-w
 @media (max-width: 420px) { .tiles { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
+/* ---- Aadhaar look ---- */
+.aadhar-hero { background: radial-gradient(circle at 92% 10%, rgba(244, 179, 36, .38), transparent 42%), linear-gradient(120deg, #7a0c20, var(--red) 55%, #d6465a); padding: 20px 24px; }
+.hero-icon { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; background: rgba(255, 255, 255, .18); border: 1px solid rgba(255, 255, 255, .3); flex: none; }
+.aadhar-hero h2 { margin: 0 0 2px; }
+.filter-card { border-top: 3px solid var(--gold); }
+.h3-icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--red-soft); color: var(--red); margin-right: 8px; vertical-align: middle; }
+
+.stat { --tone: #98a2b3; --tone-bg: #f2f4f7; }
+.stat::before { background: var(--tone); }
+.stat.ok { --tone: var(--ok); --tone-bg: var(--ok-bg); }
+.stat.bad { --tone: var(--bad); --tone-bg: var(--bad-bg); }
+.stat.warn { --tone: #c77700; --tone-bg: #fff3dc; background: #fff; border-color: var(--line); }
+.stat.info { --tone: var(--blue); --tone-bg: var(--blue-bg); }
+.stat.violet { --tone: #6d4bc9; --tone-bg: #f0ebfc; }
+.stat.teal { --tone: #0f8a8a; --tone-bg: #e3f5f5; }
+.stat.amber { --tone: #c77700; --tone-bg: #fff3dc; }
+.stat.warn .stat-value, .stat.violet .stat-value, .stat.teal .stat-value { color: var(--tone); }
+.stat.soft { background: linear-gradient(180deg, #fff 40%, var(--tone-bg)); }
+.stat.solid { background: linear-gradient(135deg, var(--tone), color-mix(in srgb, var(--tone) 70%, #000)); border-color: transparent; color: #fff; }
+.stat.solid::before { display: none; }
+.stat.solid .stat-value, .stat.solid .stat-label { color: #fff; }
+.stat.solid .stat-icon { background: rgba(255, 255, 255, .2); color: #fff; }
+.stat-icon { position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: var(--tone-bg); color: var(--tone); }
+.stat.warn.active { outline-color: #c77700; background: #fff3dc; }
+
+/* Wide tables: buttons instead of dragging, column views, sticky first column */
+.wide { margin-top: 10px; }
+.wide-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.scroll-btns { margin-left: auto; }
+.icon-btn { min-width: 40px; font-size: 13px; }
+.small-seg button { padding: 5px 12px; font-size: 13px; }
+.table-wrap.tall { max-height: 70vh; position: relative; }
+.view-counts .col-amt, .view-amounts .col-cnt { display: none; }
+.wide th.stick, .wide td.stick { position: sticky; left: 0; z-index: 2; background: #fff; box-shadow: 1px 0 0 var(--line); }
+.wide th.stick { z-index: 3; background: #f6f7f9; }
+.wide tbody tr:nth-child(even) td.stick { background: #fbfbfc; }
+.wide tr.total-row td.stick { background: #f3f5f8; }
+.wide tr.click:hover td.stick, .wide tr.sel td.stick { background: #fff4f6; }
+.wide .act-col { width: 92px; min-width: 92px; max-width: 92px; }
+.wide .stick2 { left: 92px; }
+.wide td.stick b { white-space: nowrap; }
+.table-wrap.fade-r { box-shadow: inset -14px 0 12px -12px rgba(16, 24, 40, .25); }
+.table-wrap.fade-l.fade-r { box-shadow: inset -14px 0 12px -12px rgba(16, 24, 40, .25), inset 14px 0 12px -12px rgba(16, 24, 40, .25); }
+.table-wrap.fade-l:not(.fade-r) { box-shadow: inset 14px 0 12px -12px rgba(16, 24, 40, .25); }
+@media (max-width: 640px) { .hide-sm { display: none; } .stat-icon { width: 28px; height: 28px; } .wide .stick2 { position: static; } }
+
 /* ---- Office Map (driving friendly: big targets, high-contrast labels) ---- */
 .main:has(> .map-page) { max-width: 1500px; }
 .map-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 10px; }

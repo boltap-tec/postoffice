@@ -3,6 +3,7 @@ import { supabase } from '../../supabase'
 import { fetchAll, errMsg, fmtDate, fmtTime } from '../../utils'
 import CrudTable from '../../components/CrudTable'
 import ItShell from './ItShell'
+import { useCanEdit } from '../../auth'
 import { useIt, okPill, KIT_OPTS, WORKING_OPTS, NSP_OPTS, STATUS_KINDS, KIND_PILL } from './data'
 
 const opts = (xs) => xs.map((v) => ({ value: v, label: v.replace(/_/g, ' ') }))
@@ -221,6 +222,7 @@ export function UpdateTracker() {
   return <ItShell title="Update tracker">{(divisionId) => <TrackerInner divisionId={divisionId} />}</ItShell>
 }
 function TrackerInner({ divisionId }) {
+  const canEdit = useCanEdit()
   const it = useIt(divisionId, ['offices', 'assets'])
   const [marks, setMarks] = useState(null)
   const [err, setErr] = useState(null)
@@ -260,7 +262,7 @@ function TrackerInner({ divisionId }) {
                 <td>{r.n}</td>
                 <td>{r.d ? fmtDate(r.d) : <span className="muted">never</span>}</td>
                 <td className="num">{r.days === null ? '—' : <span className={`pill ${r.days > 30 ? 'bad' : r.days > 14 ? 'warn' : 'ok'}`}>{r.days}</span>}</td>
-                <td className="right"><button className="btn sm" onClick={() => mark(r.n)} disabled={r.days === 0}>Mark checked today</button></td>
+                <td className="right">{canEdit && <button className="btn sm" onClick={() => mark(r.n)} disabled={r.days === 0}>Mark checked today</button>}</td>
               </tr>
             ))}
           </tbody>

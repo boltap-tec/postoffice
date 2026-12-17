@@ -3,6 +3,7 @@ import { supabase } from '../supabase'
 import { fetchAll, errMsg } from '../utils'
 import { writeWorkbook } from '../excel'
 import Toast from './Toast'
+import { useCanEdit } from '../auth'
 
 /*
   Generic list + add/edit/delete for a division-owned table.
@@ -11,6 +12,7 @@ import Toast from './Toast'
 */
 export default function CrudTable({ table, divisionId, columns, order = [], searchKeys = [], derive, newRow = {},
   exportName, filterRow, footer, toolbar, onChanged, emptyText = 'Nothing here yet.' }) {
+  const canEdit = useCanEdit()
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
   const [editing, setEditing] = useState(null)
@@ -67,7 +69,7 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
   return (
     <div className="card">
       <div className="row wrap gap">
-        <button className="btn primary" onClick={() => setEditing({ ...newRow })}>+ Add</button>
+        {canEdit && <button className="btn primary" onClick={() => setEditing({ ...newRow })}>+ Add</button>}
         <input className="grow" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         {toolbar}
         <button className="btn" onClick={doExport}>Export</button>
@@ -77,15 +79,17 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
       <div className="table-wrap" style={{ marginTop: 10, maxHeight: '68vh' }}>
         {!rows ? <p className="muted center-text">Loading…</p> : (
           <table>
-            <thead><tr>{tableCols.map((c) => <th key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.label}</th>)}<th></th></tr></thead>
+            <thead><tr>{tableCols.map((c) => <th key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.label}</th>)}{canEdit && <th></th>}</tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
                   {tableCols.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.render ? c.render(r) : text(c, r)}</td>)}
-                  <td className="right nowrap">
-                    <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>{' '}
-                    <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>
-                  </td>
+                  {canEdit && (
+                    <td className="right nowrap">
+                      <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>{' '}
+                      <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>
+                    </td>
+                  )}
                 </tr>
               ))}
               {!shown.length && <tr><td colSpan={tableCols.length + 1} className="muted center-text">{emptyText}</td></tr>}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
+import { useAuth } from '../auth'
 import { fetchAll, errMsg } from '../utils'
 import { readWorkbook, writeWorkbook } from '../excel'
 import { OFFICE_COLUMNS, SAMPLE_ROW, OFFICE_TYPES, parseOfficeRows, importOffices, officeValues } from '../officeTemplate'
@@ -11,6 +12,8 @@ import Toast from '../components/Toast'
 export default function Offices() {
   const ctx = useActiveDivision()
   const { divisionId, division } = ctx
+  const { isSuper, isDivAdmin } = useAuth()
+  const canEdit = isSuper || isDivAdmin
   const [offices, setOffices] = useState([])
   const [stations, setStations] = useState([])
   const [q, setQ] = useState('')
@@ -96,9 +99,10 @@ export default function Offices() {
         <DivisionPicker ctx={ctx} />
         {divisionId && (
           <>
-            <label className="btn primary">Upload Excel / CSV<input type="file" accept=".xlsx,.csv" hidden onChange={onFile} /></label>
-            <button className="btn" onClick={downloadTemplate}>Download template</button>
-            <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stationText: '' })}>Add office</button>
+            {canEdit && <label className="btn primary">Upload Excel / CSV<input type="file" accept=".xlsx,.csv" hidden onChange={onFile} /></label>}
+            {canEdit && <button className="btn" onClick={downloadTemplate}>Download template</button>}
+            {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stationText: '' })}>Add office</button>}
+            {!canEdit && <span className="pill ok" style={{ alignSelf: 'center' }}>View only</span>}
             <button className="btn" onClick={() => writeWorkbook(`Office_Details_${division?.slug}.xlsx`, [{ sheet: 'Office_Details', rows: exportRows(offices) }]).catch(fail)}>Export</button>
           </>
         )}
@@ -151,10 +155,10 @@ export default function Offices() {
                     <td>{o.office_incharge_designation}{o.office_incharge_name ? ` – ${o.office_incharge_name}` : ''}</td>
                     <td>{o.office_incharge_mobile && <a href={`tel:${o.office_incharge_mobile}`}>{o.office_incharge_mobile}</a>}</td>
                     <td>{(stationsOf[o.id] || []).map((s) => s.station_id).join(', ')}</td>
-                    <td className="right nowrap">
+                    <td className="right nowrap">{canEdit && <>
                       <button className="btn sm" onClick={() => setEditing({ ...o, stationText: (stationsOf[o.id] || []).map((s) => s.station_id).join(', ') })}>Edit</button>{' '}
                       <button className="btn sm danger" onClick={() => remove(o)}>Delete</button>
-                    </td>
+                    </>}</td>
                   </tr>
                 ))}
                 {!shown.length && <tr><td colSpan={11} className="muted center-text">No offices. Download the template, fill it and upload.</td></tr>}

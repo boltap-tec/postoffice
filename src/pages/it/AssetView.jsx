@@ -5,11 +5,13 @@ import { errMsg, fmtDate, fmtNum, fmtTime } from '../../utils'
 import Icon from '../../components/Icon'
 import Toast from '../../components/Toast'
 import ItShell from './ItShell'
+import { useCanEdit } from '../../auth'
 import ActionForm, { ACTIONS } from './ActionForm'
 import { useIt, byId, officeOf, statusKinds, StatusPill, CPU_FIELDS } from './data'
 import { isCpu } from './AssetForm'
 
 function View({ divisionId, id }) {
+  const canEdit = useCanEdit()
   const nav = useNavigate()
   const it = useIt(divisionId, ['offices', 'statuses'])
   const [a, setA] = useState(null)
@@ -71,17 +73,17 @@ function View({ divisionId, id }) {
             <StatusPill value={a.status} kind={kind} />
           </div>
           <div className="it-actions no-print">
-            <Link className="btn" to={`/it/assets/${id}/edit`}>Edit</Link>
+            {canEdit && <Link className="btn" to={`/it/assets/${id}/edit`}>Edit</Link>}
             <button className="btn" onClick={() => window.print()}>History sheet (print / PDF)</button>
           </div>
         </div>
-        <div className="it-actions no-print" style={{ marginTop: 14 }}>
+        {canEdit && <div className="it-actions no-print" style={{ marginTop: 14 }}>
           {Object.entries(ACTIONS).map(([k, x]) => (
             <button key={k} className={`it-qa tone-${x.tone}-v`} style={{ minHeight: 48, padding: '6px 12px' }} onClick={() => setAction(k)}>
               <span className="it-badge" style={{ width: 32, height: 32 }}><Icon name={x.icon} size={17} /></span>{x.title}
             </button>
           ))}
-        </div>
+        </div>}
       </div>
 
       <div className="card">
@@ -108,7 +110,7 @@ function View({ divisionId, id }) {
         ) : <p className="muted">No history yet.</p>}
       </div>
 
-      <div className="no-print" style={{ textAlign: 'right' }}><button className="btn sm danger" onClick={remove}>Delete asset</button></div>
+      {canEdit && <div className="no-print" style={{ textAlign: 'right' }}><button className="btn sm danger" onClick={remove}>Delete asset</button></div>}
 
       {action && (
         <ActionForm action={action} asset={asset} offices={it.offices} statuses={it.statuses} history={h} divisionId={divisionId}

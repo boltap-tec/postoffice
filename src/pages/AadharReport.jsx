@@ -4,7 +4,8 @@ import { useActiveDivision } from '../hooks'
 import { fetchAll, todayIST, fmtDate, downloadCSV, errMsg } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
-import { Stat, RangePicker, GroupTable, rangeLabel, monthStart } from '../components/AadharPerf'
+import { Stat, RangePicker, GroupTable, rangeLabel, monthStart, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
+import Icon from '../components/Icon'
 import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct } from '../aadhar'
 
 export default function AadharReport() {
@@ -15,6 +16,7 @@ export default function AadharReport() {
   const [sub, setSub] = useState('')
   const [show, setShow] = useState('all')
   const [sort, setSort] = useState('sub')
+  const [view, setView] = useState('all')
   const [offices, setOffices] = useState([])
   const [entries, setEntries] = useState(null)
   const [toast, setToast] = useState(null)
@@ -65,8 +67,9 @@ export default function AadharReport() {
 
   return (
     <>
-      <h2>Aadhaar Report</h2>
-      <div className="card row wrap gap" style={{ alignItems: 'flex-end' }}>
+      <AadharHero title="Aadhaar Report" sub={`Consolidated performance · ${rangeLabel(from, to)}`}
+        chips={[division?.name, `${days} day${days === 1 ? '' : 's'}`, sub]} />
+      <div className="card row wrap gap filter-card" style={{ alignItems: 'flex-end' }}>
         <DivisionPicker ctx={ctx} />
         <RangePicker from={from} to={to} onChange={(f, t) => { setFrom(f); setTo(t) }} />
         <div className="field" style={{ margin: 0 }}>
@@ -79,20 +82,23 @@ export default function AadharReport() {
       </div>
       {!divisionId ? <p className="muted">Select a division.</p> : !entries ? <p className="muted">Loading…</p> : (
         <>
+          <SectionTitle icon="office">Update status</SectionTitle>
           <div className="stats">
-            <Stat label="Offices" value={all.offices} />
-            <Stat label="Days in range" value={days} />
-            <Stat label={days === 1 ? 'Not updated' : 'Missed a day'} value={all.missed} tone="bad" active={show === 'pending'} onClick={() => setShow(show === 'pending' ? 'all' : 'pending')} />
-            <Stat label="Nil performance" value={all.nil} tone="bad" active={show === 'nil'} onClick={() => setShow(show === 'nil' ? 'all' : 'nil')} hint="No transactions" />
-            <Stat label="Update %" value={all.updPct} suffix="%" />
-            <Stat label="Performance %" value={all.perfPct} suffix="%" />
+            <Stat icon="office" label="Offices" value={all.offices} tone="info" />
+            <Stat icon="calendar" label="Days in range" value={days} tone="amber" />
+            <Stat icon="calendar" label={days === 1 ? 'Not updated' : 'Missed a day'} value={all.missed} tone="bad" active={show === 'pending'} onClick={() => setShow(show === 'pending' ? 'all' : 'pending')} />
+            <Stat icon="report" label="Nil performance" value={all.nil} tone="warn" active={show === 'nil'} onClick={() => setShow(show === 'nil' ? 'all' : 'nil')} hint="No transactions" />
+            <Stat icon="chart" label="Update %" value={all.updPct} suffix="%" tone="violet" />
+            <Stat icon="chart" label="Performance %" value={all.perfPct} suffix="%" tone="teal" />
           </div>
+          <SectionTitle icon="users">Transactions</SectionTitle>
           <div className="stats">
-            {COUNT_FIELDS.map((f) => <Stat key={f.key} label={f.short} value={tot[f.key]} />)}
-            <Stat label="Total transactions" value={tot.total} />
+            {COUNT_FIELDS.map((f) => <Stat key={f.key} label={f.short} value={tot[f.key]} tone="info soft" />)}
+            <Stat icon="layers" label="Total transactions" value={tot.total} tone="info solid" />
           </div>
+          <SectionTitle icon="rupee">Amount collected</SectionTitle>
           <div className="stats">
-            {AMOUNT_FIELDS.map((f) => <Stat key={f.key} label={f.short} value={tot[f.key]} money />)}
+            {AMOUNT_FIELDS.map((f) => <Stat key={f.key} icon={f.key === 'amount' ? 'rupee' : undefined} label={f.short} value={tot[f.key]} money tone={f.key === 'amount' ? 'ok solid' : 'ok soft'} />)}
           </div>
 
           <GroupTable title={`Sub division wise consolidated — ${rangeLabel(from, to)}`} label="Sub Division" groups={subGroups} days={days}
@@ -100,7 +106,7 @@ export default function AadharReport() {
 
           <div className="card">
             <div className="row between wrap gap">
-              <h3 style={{ margin: 0 }}>Office wise performance — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}</h3>
+              <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="office" size={16} /></span>Office wise performance — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}</h3>
               <div className="row gap">
                 <button className="btn sm" onClick={exportSummary}>Export summary</button>
                 <button className="btn sm" onClick={exportDaily}>Export day-wise</button>
@@ -118,26 +124,26 @@ export default function AadharReport() {
                 <option value="low">Sort: lowest transactions</option>
               </select>
             </div>
-            <div className="table-wrap">
+            <WideTable view={view} onView={setView}>
               <table>
-                <thead><tr><th>Sub Division</th><th>Office</th><th>Office ID</th><th>Station</th><th className="num">Days updated</th><th className="num">Missed</th><th className="num">Update %</th><th className="num">Camp days</th>{COUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}<th className="num">Total</th><th className="num">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}</tr></thead>
+                <thead><tr><th className="stick">Office</th><th>Sub Division</th><th>Office ID</th><th>Station</th><th className="num">Days updated</th><th className="num">Missed</th><th className="num">Update %</th><th className="num">Camp days</th>{COUNT_FIELDS.map((f) => <th key={f.key} className="num col-cnt">{f.short}</th>)}<th className="num col-cnt">Total</th><th className="num col-cnt">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num col-amt">{f.short}</th>)}</tr></thead>
                 <tbody>
                   {summary.map((a) => (
                     <tr key={a.id}>
-                      <td>{a.sub_division}</td><td>{a.office_name}{!a.t.total && <span className="pill warn" style={{ marginLeft: 6 }}>Nil</span>}</td><td>{a.office_id}</td><td>{a.station_id}</td>
+                      <td className="stick"><b>{a.office_name}</b>{!a.t.total && <span className="pill warn" style={{ marginLeft: 6 }}>Nil</span>}</td><td className="small">{a.sub_division}</td><td>{a.office_id}</td><td>{a.station_id}</td>
                       <td className="num">{a.days}</td><td className={`num ${days - a.days > 0 ? 'bad-text' : ''}`}>{Math.max(0, days - a.days)}</td>
                       <td className="num">{pct(a.days, days)}%</td>
                       <td className="num">{a.camps}</td>
-                      {COUNT_FIELDS.map((f) => <td key={f.key} className="num">{a.t[f.key]}</td>)}
-                      <td className="num"><b>{a.t.total}</b></td>
-                      <td className="num small">{pct(a.t.total, tot.total)}%</td>
-                      {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num">{f.key === 'amount' ? <b>{rupees(a.t[f.key])}</b> : rupees(a.t[f.key])}</td>)}
+                      {COUNT_FIELDS.map((f) => <td key={f.key} className="num col-cnt">{a.t[f.key]}</td>)}
+                      <td className="num col-cnt"><b>{a.t.total}</b></td>
+                      <td className="num small col-cnt">{pct(a.t.total, tot.total)}%</td>
+                      {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num col-amt">{f.key === 'amount' ? <b>{rupees(a.t[f.key])}</b> : rupees(a.t[f.key])}</td>)}
                     </tr>
                   ))}
                   {!summary.length && <tr><td colSpan={20} className="muted center-text">Nothing to show.</td></tr>}
                 </tbody>
               </table>
-            </div>
+            </WideTable>
           </div>
         </>
       )}

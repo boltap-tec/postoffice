@@ -5,6 +5,7 @@ import { fetchAll, errMsg, fmtDate, fmtNum } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
 import ItShell from './ItShell'
+import { useCanEdit } from '../../auth'
 import ActionForm, { ACTIONS } from './ActionForm'
 import { useIt, byId, officeOf, assetLabel } from './data'
 
@@ -42,11 +43,12 @@ function AssetPicker({ assets, onPick, onCancel }) {
 
 function Log({ divisionId, action }) {
   const cfg = ACTIONS[action]
+  const canEdit = useCanEdit()
   const [sp, setSp] = useSearchParams()
   const it = useIt(divisionId, ['offices', 'statuses', 'assets'])
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
-  const [picking, setPicking] = useState(sp.get('new') === '1')
+  const [picking, setPicking] = useState(canEdit && sp.get('new') === '1')
   const [asset, setAsset] = useState(null)
   const [hist, setHist] = useState({})
   const [toast, setToast] = useState(null)
@@ -92,7 +94,7 @@ function Log({ divisionId, action }) {
   return (
     <div className="card">
       <div className="row wrap gap">
-        <button className="btn primary" onClick={() => setPicking(true)}>+ New {cfg.title.toLowerCase()}</button>
+        {canEdit && <button className="btn primary" onClick={() => setPicking(true)}>+ New {cfg.title.toLowerCase()}</button>}
         <input className="grow" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
         <button className="btn" onClick={doExport}>Export</button>
         <span className="muted small" style={{ alignSelf: 'center' }}>{shown.length} entries</span>
@@ -107,7 +109,7 @@ function Log({ divisionId, action }) {
                   <td className="nowrap">{fmtDate(r[cfg.dateKey])}</td>
                   <td>{r.it_assets ? <Link to={`/it/assets/${r.asset_ref}`}>{r.it_assets.serial_no || r.it_assets.asset_code}</Link> : '—'}<div className="muted small">{r.it_assets ? [r.it_assets.category, r.it_assets.make].filter(Boolean).join(' · ') : ''}</div></td>
                   {cols.map(([h, f, n]) => <td key={h} className={n ? 'num' : ''}>{n ? (h === 'Pages' ? f(r) : fmtNum(f(r))) : f(r)}</td>)}
-                  <td className="right"><button className="btn sm danger" onClick={() => remove(r)}>Delete</button></td>
+                  <td className="right">{canEdit && <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>}</td>
                 </tr>
               ))}
               {!shown.length && <tr><td colSpan={cols.length + 3} className="muted center-text">Nothing recorded yet.</td></tr>}

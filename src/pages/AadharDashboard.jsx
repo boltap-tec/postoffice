@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
+import { useCanEdit } from '../auth'
 import { fetchAll, todayIST, fmtDate, fmtTime, copyText, downloadCSV, errMsg, divisionLink } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
-import { Stat, Bar, RangePicker, GroupTable, rangeLabel } from '../components/AadharPerf'
+import Icon from '../components/Icon'
+import { Stat, Bar, RangePicker, GroupTable, rangeLabel, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
 import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct } from '../aadhar'
 
 export { Stat, Bar }
@@ -20,8 +22,9 @@ export default function AadharDashboard() {
 
   return (
     <>
-      <h2>Aadhaar Dashboard</h2>
-      <div className="card row wrap gap" style={{ alignItems: 'flex-end' }}>
+      <AadharHero title="Aadhaar Dashboard" sub={`Live update status and performance · ${rangeLabel(from, to)}`}
+        chips={[ctx.division?.name || (canPick ? 'All divisions' : ''), from === to ? 'Single day' : `${daysInRange(from, to)} days`]} />
+      <div className="card row wrap gap filter-card" style={{ alignItems: 'flex-end' }}>
         <DivisionPicker ctx={ctx} allowAll />
         <RangePicker from={from} to={to} onChange={(f, t) => setRange({ from: f, to: t })} />
       </div>
@@ -64,21 +67,24 @@ function Summary({ all, days, filter, setFilter, camps }) {
   const f = setFilter ? (k) => () => setFilter(k) : () => undefined
   return (
     <>
+      <SectionTitle icon="office">Update status</SectionTitle>
       <div className="stats">
-        <Stat label="Total offices" value={all.offices} active={filter === 'all'} onClick={setFilter && f('all')} />
-        <Stat label={single ? 'Updated' : 'Updated all days'} value={all.full} tone="ok" active={filter === 'done'} onClick={setFilter && f('done')} />
-        <Stat label={single ? 'Not updated' : 'Missed a day'} value={all.missed} tone="bad" active={filter === 'pending'} onClick={setFilter && f('pending')} hint={setFilter && 'Tap to see list'} />
-        <Stat label="Nil performance" value={all.nil} tone="bad" active={filter === 'nil'} onClick={setFilter && f('nil')} hint={setFilter && 'No transactions'} />
-        <Stat label="Update %" value={all.updPct} suffix="%" />
-        <Stat label="Performance %" value={all.perfPct} suffix="%" hint="Offices with transactions" />
-        {camps != null && <Stat label={single ? 'Kits at camp' : 'Camp days'} value={camps} />}
+        <Stat icon="office" label="Total offices" value={all.offices} tone="info" active={filter === 'all'} onClick={setFilter && f('all')} />
+        <Stat icon="check" label={single ? 'Updated' : 'Updated all days'} value={all.full} tone="ok" active={filter === 'done'} onClick={setFilter && f('done')} />
+        <Stat icon="calendar" label={single ? 'Not updated' : 'Missed a day'} value={all.missed} tone="bad" active={filter === 'pending'} onClick={setFilter && f('pending')} hint={setFilter && 'Tap to see list'} />
+        <Stat icon="report" label="Nil performance" value={all.nil} tone="warn" active={filter === 'nil'} onClick={setFilter && f('nil')} hint={setFilter && 'No transactions'} />
+        <Stat icon="chart" label="Update %" value={all.updPct} suffix="%" tone="violet" />
+        <Stat icon="chart" label="Performance %" value={all.perfPct} suffix="%" tone="teal" hint="Offices with transactions" />
+        {camps != null && <Stat icon="truck" label={single ? 'Kits at camp' : 'Camp days'} value={camps} tone="amber" />}
       </div>
+      <SectionTitle icon="users">Transactions</SectionTitle>
       <div className="stats">
-        {COUNT_FIELDS.map((x) => <Stat key={x.key} label={x.short} value={all.t[x.key]} />)}
-        <Stat label="Total transactions" value={all.t.total} />
+        {COUNT_FIELDS.map((x) => <Stat key={x.key} label={x.short} value={all.t[x.key]} tone="info soft" />)}
+        <Stat icon="layers" label="Total transactions" value={all.t.total} tone="info solid" />
       </div>
+      <SectionTitle icon="rupee">Amount collected</SectionTitle>
       <div className="stats">
-        {AMOUNT_FIELDS.map((x) => <Stat key={x.key} label={x.short} value={all.t[x.key]} money />)}
+        {AMOUNT_FIELDS.map((x) => <Stat key={x.key} icon={x.key === 'amount' ? 'rupee' : undefined} label={x.short} value={all.t[x.key]} money tone={x.key === 'amount' ? 'ok solid' : 'ok soft'} />)}
       </div>
     </>
   )
@@ -87,6 +93,7 @@ function Summary({ all, days, filter, setFilter, camps }) {
 const FILTERS = [['all', 'All'], ['pending', 'Not updated'], ['done', 'Updated'], ['nil', 'Nil performance']]
 
 function DivisionView({ divisionId, division, from, to, onToast }) {
+  const canEdit = useCanEdit()
   const [offices, setOffices] = useState(null)
   const [entries, setEntries] = useState([])
   const [filter, setFilter] = useState('all')
@@ -94,7 +101,9 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
   const [q, setQ] = useState('')
   const [sort, setSort] = useState('sub')
   const [editing, setEditing] = useState(null)
+  const [view, setView] = useState('all')
   const single = from === to
+  const act = single && canEdit
   const days = daysInRange(from, to)
 
   const load = useCallback(async () => {
@@ -156,7 +165,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
       <div className="card">
         <div className="row between wrap gap">
           <h3 style={{ margin: 0 }}>
-            Office wise — {FILTERS.find(([k]) => k === filter)[1]} — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}
+            <span className="h3-icon"><Icon name="office" size={16} /></span>Office wise — {FILTERS.find(([k]) => k === filter)[1]} — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}
           </h3>
           <div className="row wrap gap">
             {(filter === 'pending' || filter === 'nil') && listCount > 0 && (
@@ -192,32 +201,31 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
           </select>
           <input className="grow" placeholder="Search office" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="table-wrap">
+        <WideTable view={view} onView={setView}>
           <table>
-            <thead><tr><th>Sub Division</th><th>Office</th><th>Office ID</th><th>Station ID</th><th>Status</th><th>{single ? 'Place' : 'Camp days'}</th>{COUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}<th className="num">Total</th><th className="num">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}{single && <><th>By / at</th><th></th></>}</tr></thead>
+            <thead><tr>{act && <th className="stick act-col">Action</th>}<th className={`stick ${act ? 'stick2' : ''}`}>Office</th><th>Status</th><th>Sub Division</th><th>Office ID</th><th>Station ID</th><th>{single ? 'Place' : 'Camp days'}</th>{COUNT_FIELDS.map((f) => <th key={f.key} className="num col-cnt">{f.short}</th>)}<th className="num col-cnt">Total</th><th className="num col-cnt">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num col-amt">{f.short}</th>)}{single && <th>By / at</th>}</tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
-                  <td>{r.sub_division}</td><td>{r.office_name}</td><td>{r.office_id}</td><td>{r.station_id}</td>
+                  {act && <td className="stick act-col"><button className={`btn sm ${r.entry ? '' : 'primary'}`} onClick={() => setEditing(r)}>{r.entry ? 'Edit' : 'Enter'}</button></td>}
+                  <td className={`stick ${act ? 'stick2' : ''}`}><b>{r.office_name}</b></td>
                   <td>{status(r)}</td>
+                  <td className="small">{r.sub_division}</td><td>{r.office_id}</td><td>{r.station_id}</td>
                   <td className="small">{single
                     ? (r.entry ? (r.entry.entry_place === 'Camp' ? <span title={r.entry.camp_address}>Camp: {r.entry.camp_details}<br /><span className="muted">{r.entry.camp_address}</span></span> : 'Office') : '')
                     : <span className="num">{r.camps || ''}</span>}</td>
-                  {COUNT_FIELDS.map((f) => <td key={f.key} className="num">{r.days ? r.t[f.key] : ''}</td>)}
-                  <td className="num"><b>{r.days ? r.t.total : ''}</b></td>
-                  <td className="num small">{r.days ? `${pct(r.t.total, grand)}%` : ''}</td>
-                  {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num">{r.days ? (f.key === 'amount' ? <b>{rupees(r.t[f.key])}</b> : rupees(r.t[f.key])) : ''}</td>)}
-                  {single && <>
-                    <td className="small muted">{r.entry ? `${r.entry.submitted_by || ''} ${fmtTime(r.entry.updated_at)}` : ''}</td>
-                    <td><button className="btn sm" onClick={() => setEditing(r)}>{r.entry ? 'Edit' : 'Enter'}</button></td>
-                  </>}
+                  {COUNT_FIELDS.map((f) => <td key={f.key} className="num col-cnt">{r.days ? r.t[f.key] : ''}</td>)}
+                  <td className="num col-cnt"><b>{r.days ? r.t.total : ''}</b></td>
+                  <td className="num small col-cnt">{r.days ? `${pct(r.t.total, grand)}%` : ''}</td>
+                  {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num col-amt">{r.days ? (f.key === 'amount' ? <b>{rupees(r.t[f.key])}</b> : rupees(r.t[f.key])) : ''}</td>)}
+                  {single && <td className="small muted">{r.entry ? `${r.entry.submitted_by || ''} ${fmtTime(r.entry.updated_at)}` : ''}</td>}
                 </tr>
               ))}
               {!shown.length && <tr><td colSpan={20} className="muted center-text">{filter === 'pending' ? 'All offices updated 🎉' : 'Nothing to show.'}</td></tr>}
             </tbody>
           </table>
-        </div>
-        {!single && <p className="muted small">Pick a single date (e.g. Today) to enter or correct an office's figures.</p>}
+        </WideTable>
+        {!single && canEdit && <p className="muted small">Pick a single date (e.g. Today) to enter or correct an office's figures.</p>}
       </div>
       {editing && <AdminEntry row={editing} divisionId={divisionId} date={from} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); onToast({ text: 'Saved' }) }} onErr={(e) => onToast({ type: 'err', text: errMsg(e) })} />}
     </>

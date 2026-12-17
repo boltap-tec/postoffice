@@ -1,15 +1,87 @@
+import { useEffect, useRef, useState } from 'react'
 import { todayIST, fmtDate, downloadCSV } from '../utils'
 import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, pct, statsOf } from '../aadhar'
+import Icon from './Icon'
 
 export const monthStart = () => todayIST().slice(0, 8) + '01'
+
+// Coloured page header used by the Aadhaar pages.
+export function AadharHero({ title, sub, chips = [] }) {
+  return (
+    <section className="hero aadhar-hero">
+      <div className="row gap" style={{ gap: 14 }}>
+        <div className="hero-icon"><Icon name="id" size={26} /></div>
+        <div>
+          <h2>{title}</h2>
+          {sub && <div className="hero-sub">{sub}</div>}
+        </div>
+      </div>
+      {chips.filter(Boolean).length > 0 && (
+        <div className="hero-chips">{chips.filter(Boolean).map((c, i) => <span key={i} className="hero-chip">{c}</span>)}</div>
+      )}
+    </section>
+  )
+}
+
+export function SectionTitle({ icon, children }) {
+  return <div className="section-title">{icon && <Icon name={icon} size={15} />}{children}</div>
+}
+
+// Column views for wide tables. Cells carry col-cnt / col-amt classes; the wrapper hides the other group.
+export const VIEWS = [['all', 'All columns'], ['counts', 'Counts'], ['amounts', 'Amounts']]
+
+// Wide table with ◀ ▶ scroll buttons, a column-view switch and a scroll hint, so users don't have to drag sideways.
+export function WideTable({ children, view, onView, tools }) {
+  const ref = useRef(null)
+  const [edge, setEdge] = useState({ left: false, right: false })
+  const check = () => {
+    const el = ref.current
+    if (!el) return
+    setEdge({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+  }
+  useEffect(() => {
+    check()
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(check)
+    ro.observe(el)
+    if (el.firstElementChild) ro.observe(el.firstElementChild)
+    return () => ro.disconnect()
+  })
+  const go = (dir) => ref.current?.scrollBy({ left: dir * Math.max(240, ref.current.clientWidth * 0.7), behavior: 'smooth' })
+  const scrollable = edge.left || edge.right
+  return (
+    <div className={`wide view-${view || 'all'}`}>
+      <div className="wide-bar">
+        {onView && (
+          <div className="seg small-seg">
+            {VIEWS.map(([k, l]) => <button key={k} type="button" className={view === k ? 'on' : ''} onClick={() => onView(k)}>{l}</button>)}
+          </div>
+        )}
+        {tools}
+        {scrollable && (
+          <div className="row gap scroll-btns">
+            <span className="muted small hide-sm">Scroll columns</span>
+            <button type="button" className="btn sm icon-btn" disabled={!edge.left} onClick={() => go(-1)} aria-label="Scroll left">◀</button>
+            <button type="button" className="btn sm icon-btn" disabled={!edge.right} onClick={() => go(1)} aria-label="Scroll right">▶</button>
+          </div>
+        )}
+      </div>
+      <div className={`table-wrap tall ${edge.left ? 'fade-l' : ''} ${edge.right ? 'fade-r' : ''}`} ref={ref} onScroll={check}>
+        {children}
+      </div>
+    </div>
+  )
+}
 
 export function rangeLabel(from, to) {
   return from === to ? fmtDate(from) : `${fmtDate(from)} to ${fmtDate(to)}`
 }
 
-export function Stat({ label, value, tone, onClick, active, hint, money, suffix }) {
+export function Stat({ label, value, tone, onClick, active, hint, money, suffix, icon }) {
   return (
     <div className={`stat ${tone || ''} ${onClick ? 'click' : ''} ${active ? 'active' : ''}`} onClick={onClick}>
+      {icon && <div className="stat-icon"><Icon name={icon} size={18} /></div>}
       <div className="stat-value">{money ? rupees(value) : Number(value).toLocaleString('en-IN')}{suffix || ''}</div>
       <div className="stat-label">{label}</div>
       {hint && <div className="stat-hint">{hint}</div>}
@@ -56,6 +128,7 @@ export function RangePicker({ from, to, onChange }) {
 
 // Consolidated performance table: one row per group (sub division or division) plus a total row.
 export function GroupTable({ title, label, groups, days, onPick, selected, exportName, hint }) {
+  const [view, setView] = useState('all')
   const all = statsOf([], days)
   for (const g of groups) {
     all.offices += g.offices; all.full += g.full; all.missed += g.missed; all.nil += g.nil
@@ -79,35 +152,35 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
   const Row = ({ g, name, total }) => (
     <tr className={`${onPick && !total ? 'click' : ''} ${selected && selected === g.key ? 'sel' : ''} ${total ? 'total-row' : ''}`}
       onClick={onPick && !total ? () => onPick(g.key) : undefined}>
-      <td>{total ? <b>{name}</b> : name}</td>
+      <td className="stick">{total ? <b>{name}</b> : name}</td>
       <td className="num">{g.offices}</td>
       <td className="num ok-text">{g.full}</td>
       <td className="num bad-text">{g.missed}</td>
       <td><Bar pct={g.updPct} /></td>
       <td className="num bad-text">{g.nil}</td>
       <td><Bar pct={g.perfPct} tone="blue" /></td>
-      {COUNT_FIELDS.map((f) => <td key={f.key} className="num">{g.t[f.key]}</td>)}
-      <td className="num"><b>{g.t.total}</b></td>
-      <td className="num">{pct(g.t.total, all.t.total)}%</td>
-      {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num">{f.key === 'amount' ? <b>{rupees(g.t[f.key])}</b> : rupees(g.t[f.key])}</td>)}
+      {COUNT_FIELDS.map((f) => <td key={f.key} className="num col-cnt">{g.t[f.key]}</td>)}
+      <td className="num col-cnt"><b>{g.t.total}</b></td>
+      <td className="num col-cnt">{pct(g.t.total, all.t.total)}%</td>
+      {AMOUNT_FIELDS.map((f) => <td key={f.key} className="num col-amt">{f.key === 'amount' ? <b>{rupees(g.t[f.key])}</b> : rupees(g.t[f.key])}</td>)}
     </tr>
   )
 
   return (
     <div className="card">
       <div className="row between wrap gap">
-        <h3 style={{ margin: 0 }}>{title}</h3>
+        <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="chart" size={16} /></span>{title}</h3>
         {exportName && <button className="btn sm" onClick={() => downloadCSV(exportName, [...groups.map((g) => csvRow(g, g.name ?? g.key)), csvRow(all, 'TOTAL')])}>Export CSV</button>}
       </div>
-      <div className="table-wrap" style={{ marginTop: 10 }}>
+      <WideTable view={view} onView={setView}>
         <table>
           <thead>
             <tr>
-              <th>{label}</th><th className="num">Offices</th><th className="num">{upLabel}</th><th className="num">{missLabel}</th>
+              <th className="stick">{label}</th><th className="num">Offices</th><th className="num">{upLabel}</th><th className="num">{missLabel}</th>
               <th>Update %</th><th className="num">Nil perf.</th><th title="Offices with at least one transaction">Performance %</th>
-              {COUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}
-              <th className="num">Total txn</th><th className="num">Share %</th>
-              {AMOUNT_FIELDS.map((f) => <th key={f.key} className="num">{f.short}</th>)}
+              {COUNT_FIELDS.map((f) => <th key={f.key} className="num col-cnt">{f.short}</th>)}
+              <th className="num col-cnt">Total txn</th><th className="num col-cnt">Share %</th>
+              {AMOUNT_FIELDS.map((f) => <th key={f.key} className="num col-amt">{f.short}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -116,7 +189,7 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
             {groups.length > 1 && <Row g={all} name="Total" total />}
           </tbody>
         </table>
-      </div>
+      </WideTable>
       <p className="muted small">
         Update % = office-days updated out of {single ? 'offices' : `offices × ${days} days`}. Performance % = offices with at least one transaction. Nil perf. = offices with no transactions{single ? '' : ' in the whole period'}.{hint ? ` ${hint}` : ''}
       </p>

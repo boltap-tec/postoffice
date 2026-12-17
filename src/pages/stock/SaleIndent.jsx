@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
 import { supabase } from '../../supabase'
 import StockShell from './StockShell'
+import { useCanEdit } from '../../auth'
 import { useLookups } from './lookups'
 import { fetchAll, fmtDate, fmtNum, todayIST, finYear, finYearStart, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
 
 function Inner({ divisionId }) {
+  const canEdit = useCanEdit()
   const lk = useLookups(divisionId, ['items', 'offices'])
   const [from, setFrom] = useState(finYearStart())
   const [to, setTo] = useState(todayIST())
@@ -62,8 +64,8 @@ function Inner({ divisionId }) {
   return (
     <>
       <div className="card row wrap gap" style={{ alignItems: 'flex-end' }}>
-        <button className="btn primary" onClick={() => setMode('office')}>+ New indent (one office)</button>
-        <button className="btn primary" onClick={() => setMode('bulk')}>+ Issue one item to many offices</button>
+        {canEdit && <button className="btn primary" onClick={() => setMode('office')}>+ New indent (one office)</button>}
+        {canEdit && <button className="btn primary" onClick={() => setMode('bulk')}>+ Issue one item to many offices</button>}
         <div className="field" style={{ margin: 0 }}><label>From</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}><label>To</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}>
@@ -87,7 +89,7 @@ function Inner({ divisionId }) {
         <div className="table-wrap" style={{ maxHeight: '68vh' }}>
           {!rows ? <p className="muted center-text">Loading…</p> : (
             <table>
-              <thead><tr><th>Office_Name</th><th>Indent_Date</th><th>Year_ID</th><th className="num">Indent_No</th><th>Office_ID</th><th>Item_ID</th><th>Item_Name</th><th>Item_Description</th><th className="num">Indent_Qty</th><th>Unit_Type</th><th>Remarks</th><th>Sub_Office</th><th>Ack</th><th></th></tr></thead>
+              <thead><tr><th>Office_Name</th><th>Indent_Date</th><th>Year_ID</th><th className="num">Indent_No</th><th>Office_ID</th><th>Item_ID</th><th>Item_Name</th><th>Item_Description</th><th className="num">Indent_Qty</th><th>Unit_Type</th><th>Remarks</th><th>Sub_Office</th><th>Ack</th>{canEdit && <th></th>}</tr></thead>
               <tbody>
                 {shown.map((r) => {
                   const o = offices[r.office_ref] || {}, i = items[r.item_ref] || {}
@@ -97,10 +99,12 @@ function Inner({ divisionId }) {
                       <td>{o.office_id}</td><td>{i.item_code}</td><td>{i.name}</td><td>{i.description}</td>
                       <td className="num">{fmtNum(r.qty)}</td><td>{i.unit_type}</td><td>{r.remarks}</td><td>{o.sub_office_name}</td>
                       <td>{r.ack_received ? <span className="pill ok">Received</span> : <span className="pill bad">Pending</span>}</td>
-                      <td className="right nowrap">
-                        <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>{' '}
-                        <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>
-                      </td>
+                      {canEdit && (
+                        <td className="right nowrap">
+                          <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>{' '}
+                          <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>
+                        </td>
+                      )}
                     </tr>
                   )
                 })}

@@ -3,11 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { writeWorkbook } from '../../excel'
 import { fmtDate, errMsg } from '../../utils'
 import ItShell from './ItShell'
+import { useCanEdit } from '../../auth'
 import { useIt, byId, officeOf, assetKinder, StatusPill, STATUS_KINDS } from './data'
 
 const uniq = (xs) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b))
 
 export function Register({ divisionId, fixedKind, title = 'Asset register' }) {
+  const canEdit = useCanEdit()
   const nav = useNavigate()
   const [sp, setSp] = useSearchParams()
   const it = useIt(divisionId, ['offices', 'statuses', 'assets'])
@@ -33,7 +35,7 @@ export function Register({ divisionId, fixedKind, title = 'Asset register' }) {
       <div className="row between wrap gap" style={{ marginBottom: 10 }}>
         <h3 style={{ margin: 0 }}>{title}</h3>
         <div className="row wrap gap">
-          <Link to="/it/assets/new" className="btn primary">+ Add asset</Link>
+          {canEdit && <Link to="/it/assets/new" className="btn primary">+ Add asset</Link>}
           <button className="btn" onClick={doExport}>Export to Excel</button>
         </div>
       </div>

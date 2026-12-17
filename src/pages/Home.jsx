@@ -10,10 +10,10 @@ const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it' }
 const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'] }
 
 const QUICK = [
-  ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue'],
+  ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue', 'aadhar'],
   ['/offices', 'Office Details', 'office', 'tone-amber'],
-  ['/stock/indents', 'Sale Indent', 'cart', 'tone-green'],
-  ['/stock/main', 'Main Stock', 'layers', 'tone-teal'],
+  ['/stock/indents', 'Sale Indent', 'cart', 'tone-green', 'stock'],
+  ['/stock/main', 'Main Stock', 'layers', 'tone-teal', 'stock'],
 ]
 
 function greeting() {
@@ -62,7 +62,7 @@ export function DivisionLinkCard({ division, onToast }) {
 }
 
 export default function Home() {
-  const { profile, isSuper } = useAuth()
+  const { profile, isSuper, canView, levelOf, canManageUsers, roleLabel } = useAuth()
   const [modules, setModules] = useState([])
   const [toast, setToast] = useState(null)
 
@@ -77,7 +77,7 @@ export default function Home() {
         <h2>{greeting()}{profile.full_name ? `, ${profile.full_name}` : ''}</h2>
         <div className="hero-sub">What would you like to work on today?</div>
         <div className="hero-chips">
-          <span className="hero-chip"><Icon name="users" size={14} />{isSuper ? 'Superadmin' : 'Division admin'}</span>
+          <span className="hero-chip"><Icon name="users" size={14} />{roleLabel}</span>
           {profile.divisions?.name && <span className="hero-chip"><Icon name="office" size={14} />{profile.divisions.name}</span>}
         </div>
       </section>
@@ -86,7 +86,7 @@ export default function Home() {
       )}
       <div className="section-title">Modules</div>
       <div className="tiles">
-        {modules.map((m) => {
+        {modules.filter((m) => canView(m.key) || !m.enabled).map((m) => {
           const to = MODULE_LINKS[m.key]
           const [icon, tone] = MODULE_LOOK[m.key] || ['report', '']
           const live = m.enabled && to
@@ -119,13 +119,20 @@ export default function Home() {
       </div>
       <div className="section-title">Quick links</div>
       <div className="tiles">
-        {QUICK.map(([to, label, icon, tone]) => (
+        {QUICK.filter((q) => !q[4] || canView(q[4])).map(([to, label, icon, tone]) => (
           <Link key={to} to={to} className={`tile compact ${tone}`}>
             <span className="icon-badge"><Icon name={icon} size={20} /></span>
             <div className="tile-title">{label}</div>
             <Icon name="arrow" size={18} className="tile-go" />
           </Link>
         ))}
+        {canManageUsers && (
+          <Link to="/users" className="tile compact">
+            <span className="icon-badge"><Icon name="users" size={20} /></span>
+            <div className="tile-title">Users &amp; Access</div>
+            <Icon name="arrow" size={18} className="tile-go" />
+          </Link>
+        )}
         {isSuper && (
           <Link to="/divisions" className="tile compact">
             <span className="icon-badge"><Icon name="users" size={20} /></span>
@@ -134,11 +141,11 @@ export default function Home() {
           </Link>
         )}
       </div>
-      {!isSuper && profile.divisions && <DivisionLinkCard division={profile.divisions} onToast={setToast} />}
+      {!isSuper && profile.divisions && levelOf('aadhar') >= 3 && <DivisionLinkCard division={profile.divisions} onToast={setToast} />}
       {isSuper && (
         <div className="card">
           <h3><Icon name="users" size={18} />Superadmin</h3>
-          <p className="muted">Create divisions, assign one admin per division and get each division's office link from <Link to="/divisions">Divisions &amp; Admins</Link>.</p>
+          <p className="muted">Create divisions, assign one admin per division and get each division's office link from <Link to="/divisions">Divisions &amp; Admins</Link>. Give staff View / Edit access to single modules from <Link to="/users">Users &amp; Access</Link>.</p>
         </div>
       )}
       <Toast msg={toast} onClose={() => setToast(null)} />
