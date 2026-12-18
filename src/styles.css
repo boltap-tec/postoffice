@@ -308,6 +308,46 @@ table.lines select, table.lines input { width: 100%; }
 
 /* Designer credit, shown at the bottom of every page */
 .credit { text-align: center; font-size: 12px; color: var(--muted); padding: 14px 12px calc(14px + env(safe-area-inset-bottom)); }
+.credit-badge {
+  position: relative; display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 6px;
+  padding: 7px 16px; border-radius: 999px; overflow: hidden; isolation: isolate;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(#fff, #fff) padding-box,
+    linear-gradient(90deg, var(--red), var(--gold), var(--blue), #8b3fd9, var(--red)) border-box;
+  background-size: 100% 100%, 300% 100%;
+  animation: credit-border 6s linear infinite, credit-glow 3s ease-in-out infinite;
+  transition: transform .25s var(--ease);
+}
+.credit-badge:hover { transform: translateY(-2px) scale(1.03); }
+/* light sweep across the badge */
+.credit-badge::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(110deg, transparent 35%, rgba(244, 179, 36, .28) 50%, transparent 65%);
+  background-size: 250% 100%; animation: credit-sweep 4s ease-in-out infinite;
+}
+.credit-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.credit-name {
+  font-size: 14px; font-weight: 800; letter-spacing: .02em;
+  background: linear-gradient(90deg, var(--red-dark), var(--red), var(--gold), var(--red), var(--red-dark));
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: credit-shimmer 3s linear infinite;
+}
+.credit-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 6px var(--gold); }
+.credit-org { font-weight: 600; color: var(--ink); }
+.credit-spark { color: var(--gold); font-size: 12px; display: inline-block; animation: credit-twinkle 2s ease-in-out infinite; }
+.credit-spark.delay { animation-delay: 1s; }
+@keyframes credit-border { to { background-position: 0 0, 300% 0; } }
+@keyframes credit-glow {
+  0%, 100% { box-shadow: 0 2px 8px rgba(179, 18, 46, .12); }
+  50% { box-shadow: 0 2px 16px rgba(244, 179, 36, .45), 0 0 0 3px rgba(244, 179, 36, .08); }
+}
+@keyframes credit-sweep { 0% { background-position: 150% 0; } 60%, 100% { background-position: -100% 0; } }
+@keyframes credit-shimmer { to { background-position: -200% 0; } }
+@keyframes credit-twinkle {
+  0%, 100% { opacity: .35; transform: scale(.8) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.25) rotate(90deg); text-shadow: 0 0 8px var(--gold); }
+}
 .login-wrap, .center { min-height: calc(100vh - 46px); }
 
 /* Aadhaar: five counts + amount split */
