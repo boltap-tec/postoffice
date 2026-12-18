@@ -37,17 +37,23 @@ export function WideTable({ children, view, onView, tools }) {
   const check = () => {
     const el = ref.current
     if (!el) return
-    setEdge({ left: el.scrollLeft > 4, right: el.scrollLeft + el.clientWidth < el.scrollWidth - 4 })
+    const left = el.scrollLeft > 4
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4
+    // Keep the same object when nothing changed, so React skips the re-render.
+    setEdge((p) => (p.left === left && p.right === right ? p : { left, right }))
   }
+  // Re-measure after each render (cheap; a no-op when unchanged).
+  useEffect(() => { check() })
+  // Watch size changes of the scroller and of the table inside it.
+  const child = ref.current?.firstElementChild
   useEffect(() => {
-    check()
     const el = ref.current
     if (!el) return
     const ro = new ResizeObserver(check)
     ro.observe(el)
     if (el.firstElementChild) ro.observe(el.firstElementChild)
     return () => ro.disconnect()
-  })
+  }, [child])
   const go = (dir) => ref.current?.scrollBy({ left: dir * Math.max(240, ref.current.clientWidth * 0.7), behavior: 'smooth' })
   const scrollable = edge.left || edge.right
   return (
