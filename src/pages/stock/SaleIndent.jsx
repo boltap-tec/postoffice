@@ -65,7 +65,7 @@ function Inner({ divisionId }) {
     <>
       <div className="card row wrap gap" style={{ alignItems: 'flex-end' }}>
         {canEdit && <button className="btn primary" onClick={() => setMode('office')}>+ New indent (one office)</button>}
-        {canEdit && <button className="btn primary" onClick={() => setMode('bulk')}>+ Issue one item to many offices</button>}
+        {canEdit && <button className="btn primary" onClick={() => setMode('bulk')}>+ Issue items to many offices</button>}
         <div className="field" style={{ margin: 0 }}><label>From</label><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}><label>To</label><input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}>
@@ -130,16 +130,34 @@ async function nextIndentNo(officeRef, date) {
   return (data?.[0]?.indent_no || 0) + 1
 }
 
+const officeLabel = (o) => `${o.office_name} (${o.office_type}) – ${o.office_id}`
+
+// Type to filter, then click (or press Enter for the first match): the chosen office fills the box.
 function OfficeSearch({ offices, value, onChange }) {
-  const [q, setQ] = useState('')
+  const chosen = offices.find((o) => o.id === value)
+  const [q, setQ] = useState(chosen ? officeLabel(chosen) : '')
+  const [open, setOpen] = useState(!chosen)
   const list = offices.filter((o) => o.active && (!q || `${o.office_name} ${o.office_id} ${o.sub_office_name}`.toLowerCase().includes(q.toLowerCase())))
+  const pick = (id) => {
+    const o = offices.find((x) => x.id === id)
+    if (!o) return
+    onChange(id)
+    setQ(officeLabel(o))
+    setOpen(false)
+  }
   return (
     <div className="field">
       <label>Office *</label>
-      <input placeholder="Type office name / ID to filter" value={q} onChange={(e) => setQ(e.target.value)} />
-      <select size={6} value={value} onChange={(e) => onChange(e.target.value)} style={{ marginTop: 4 }}>
-        {list.slice(0, 300).map((o) => <option key={o.id} value={o.id}>{o.office_name} ({o.office_type}) – {o.office_id}</option>)}
-      </select>
+      <input placeholder="Type office name / ID, then pick from the list" value={q}
+        onFocus={(e) => { if (chosen) e.target.select() }}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); if (value) onChange('') }}
+        onKeyDown={(e) => { if (e.key === 'Enter' && open) { e.preventDefault(); if (list[0]) pick(list[0].id) } }} />
+      {open && (
+        <select size={6} value={value} onChange={(e) => pick(e.target.value)} onClick={(e) => pick(e.target.value)} style={{ marginTop: 4 }}>
+          {list.slice(0, 300).map((o) => <option key={o.id} value={o.id}>{officeLabel(o)}</option>)}
+        </select>
+      )}
+      {open && !list.length && <span className="muted small">No office matches “{q}”.</span>}
     </div>
   )
 }
@@ -149,7 +167,8 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
   const [office, setOffice] = useState('')
   const [indentNo, setIndentNo] = useState('')
   const [lines, setLines] = useState([{ item_ref: '', qty: '', remarks: '', purchase_no: '' }])
-  const [bulk, setBulk] = useState({ item_ref: '', qty: '', remarks: '', purchase_no: '', type: 'SPO', picked: [] })
+  const [bulk, setBulk] = useState({ type: 'SPO', picked: [], find: '' })
+  const [bulkLines, setBulkLines] = useState([{ item_ref: '', qty: '', remarks: '', purchase_no: '' }])
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
@@ -158,9 +177,12 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
 
   const items = lk.byId('items')
   const setLine = (i, k, v) => setLines(lines.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
+  const setBulkLine = (i, k, v) => setBulkLines(bulkLines.map((l, j) => (j === i ? { ...l, [k]: v } : l)))
   const warn = (itemRef, qty) => itemRef && Number(qty) > (balance[itemRef] ?? 0)
 
-  const bulkOffices = lk.offices.filter((o) => o.active && (!bulk.type || o.office_type === bulk.type))
+  const bulkOffices = lk.offices.filter((o) => o.active && (!bulk.type || o.office_type === bulk.type) &&
+    (!bulk.find || `${o.office_name} ${o.office_id} ${o.sub_office_name}`.toLowerCase().includes(bulk.find.toLowerCase())))
+  const goodBulk = bulkLines.filter((l) => l.item_ref && Number(l.qty) > 0)
 
   const save = async (e) => {
     e.preventDefault()
@@ -175,12 +197,16 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
         }))
         if (!rows.length) throw new Error('Add at least one item with quantity')
       } else {
-        if (!bulk.item_ref || !(Number(bulk.qty) > 0)) throw new Error('Choose the item and quantity')
+        if (!goodBulk.length) throw new Error('Add at least one item with quantity')
         if (!bulk.picked.length) throw new Error('Tick at least one office')
-        for (const off of bulk.picked) {
-          rows.push({ division_id: divisionId, indent_date: date, indent_no: await nextIndentNo(off, date), office_ref: off,
-            item_ref: bulk.item_ref, qty: Number(bulk.qty), remarks: bulk.remarks.trim(), purchase_no: bulk.purchase_no.trim() })
-        }
+        // One indent number per office; all items for that office share it.
+        const nos = await Promise.all(bulk.picked.map((off) => nextIndentNo(off, date)))
+        bulk.picked.forEach((off, k) => {
+          for (const l of goodBulk) {
+            rows.push({ division_id: divisionId, indent_date: date, indent_no: nos[k], office_ref: off,
+              item_ref: l.item_ref, qty: Number(l.qty), remarks: l.remarks.trim(), purchase_no: l.purchase_no.trim() })
+          }
+        })
       }
       const total = {}
       for (const r of rows) total[r.item_ref] = (total[r.item_ref] || 0) + r.qty
@@ -195,7 +221,7 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
   return (
     <div className="modal-bg" onClick={onClose}>
       <form className="card modal wide-modal" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h3>{mode === 'office' ? 'New indent – one office' : 'Issue one item to many offices'}</h3>
+        <h3>{mode === 'office' ? 'New indent – one office' : 'Issue items to many offices'}</h3>
         <div className="field" style={{ maxWidth: 200 }}><label>Indent date</label><input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></div>
 
         {mode === 'office' ? (
@@ -227,29 +253,40 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
           </>
         ) : (
           <>
-            <div className="grid4">
-              <div className="field span2">
-                <label>Item *</label>
-                <select value={bulk.item_ref} onChange={(e) => setBulk({ ...bulk, item_ref: e.target.value })}>
-                  <option value="">Choose item…</option>
-                  {lk.items.map((it) => <option key={it.id} value={it.id}>{it.name} – {it.description} (avail {fmtNum(balance[it.id] ?? 0, 0)})</option>)}
-                </select>
-              </div>
-              <div className="field"><label>Qty per office *</label><input inputMode="decimal" value={bulk.qty} onChange={(e) => setBulk({ ...bulk, qty: e.target.value })} /></div>
-              <div className="field"><label>Purchase No</label><input value={bulk.purchase_no} onChange={(e) => setBulk({ ...bulk, purchase_no: e.target.value })} /></div>
-              <div className="field span2"><label>Remarks</label><input value={bulk.remarks} onChange={(e) => setBulk({ ...bulk, remarks: e.target.value })} /></div>
+            <table className="lines">
+              <thead><tr><th>Item</th><th className="num">Qty per office</th><th>Remarks</th><th>Purchase No</th><th></th></tr></thead>
+              <tbody>
+                {bulkLines.map((l, i) => (
+                  <tr key={i}>
+                    <td>
+                      <select value={l.item_ref} onChange={(e) => setBulkLine(i, 'item_ref', e.target.value)}>
+                        <option value="">Choose item…</option>
+                        {lk.items.map((it) => <option key={it.id} value={it.id}>{it.name} – {it.description} (avail {fmtNum(balance[it.id] ?? 0, 0)})</option>)}
+                      </select>
+                    </td>
+                    <td><input inputMode="decimal" style={{ width: 90 }} className={warn(l.item_ref, Number(l.qty || 0) * bulk.picked.length) ? 'bad-input' : ''} value={l.qty} onChange={(e) => setBulkLine(i, 'qty', e.target.value)} /></td>
+                    <td><input value={l.remarks} onChange={(e) => setBulkLine(i, 'remarks', e.target.value)} /></td>
+                    <td><input value={l.purchase_no} onChange={(e) => setBulkLine(i, 'purchase_no', e.target.value)} /></td>
+                    <td>{bulkLines.length > 1 && <button type="button" className="btn sm" onClick={() => setBulkLines(bulkLines.filter((_, j) => j !== i))}>✕</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <button type="button" className="btn sm" onClick={() => setBulkLines([...bulkLines, { item_ref: '', qty: '', remarks: '', purchase_no: '' }])}>+ Add item</button>
+            <div className="grid4" style={{ marginTop: 10 }}>
               <div className="field">
                 <label>Office type</label>
-                <select value={bulk.type} onChange={(e) => setBulk({ ...bulk, type: e.target.value, picked: [] })}>
+                <select value={bulk.type} onChange={(e) => setBulk({ ...bulk, type: e.target.value })}>
                   <option value="">All</option>
                   {[...new Set(lk.offices.map((o) => o.office_type))].filter(Boolean).sort().map((t) => <option key={t}>{t}</option>)}
                 </select>
               </div>
+              <div className="field span2"><label>Find office</label><input placeholder="Type office name / ID / S.O to filter" value={bulk.find} onChange={(e) => setBulk({ ...bulk, find: e.target.value })} /></div>
             </div>
             <div className="row gap wrap" style={{ marginBottom: 6 }}>
-              <button type="button" className="btn sm" onClick={() => setBulk({ ...bulk, picked: bulkOffices.map((o) => o.id) })}>Tick all ({bulkOffices.length})</button>
+              <button type="button" className="btn sm" onClick={() => setBulk({ ...bulk, picked: [...new Set([...bulk.picked, ...bulkOffices.map((o) => o.id)])] })}>Tick all shown ({bulkOffices.length})</button>
               <button type="button" className="btn sm" onClick={() => setBulk({ ...bulk, picked: [] })}>Clear</button>
-              <span className="muted small">{bulk.picked.length} offices ticked · total {fmtNum(bulk.picked.length * Number(bulk.qty || 0), 0)} · each office gets its next indent number</span>
+              <span className="muted small">{bulk.picked.length} offices ticked × {goodBulk.length} item(s) = {bulk.picked.length * goodBulk.length} indent lines · each office gets its next indent number</span>
             </div>
             <div className="checklist">
               {bulkOffices.map((o) => (
