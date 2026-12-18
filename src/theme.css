@@ -121,6 +121,8 @@ tr.total-row td, .total-row td { background: #e3ecfa; color: #12305e; }
 .pill.bad { background: #ffe4e6; color: #be123c; }
 .bar-fill { background: linear-gradient(90deg, #059669, #34d399); }
 .bar.blue .bar-fill { background: linear-gradient(90deg, #1d4ed8, #60a5fa); }
+.bar.warn .bar-fill { background: linear-gradient(90deg, #d97706, #fbbf24); }
+.bar.bad .bar-fill { background: linear-gradient(90deg, #be123c, #fb7185); }
 
 /* hero banners */
 .hero { background: radial-gradient(circle at 92% 10%, rgba(245, 158, 11, .45), transparent 40%), linear-gradient(120deg, #12305e, #1d4f8f 50%, #be123c 130%); }

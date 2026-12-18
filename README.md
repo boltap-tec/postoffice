@@ -34,6 +34,12 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 - Division admins keep full access to every module of their division. The rules are enforced in the database, not just hidden in the screens.
 - Existing databases: run `supabase/module-access.sql` once (after `schema.sql` and `it-inventory.sql`).
 
+### Aadhaar Operator ID and Targets
+- The daily update form (public link and the admin Enter / Edit box) has an optional **Operator ID**. It shows in the dashboard (single day) and in the CSV exports. The public link remembers the last Operator ID used for each office on that phone.
+- Opening the public link always starts on **Find your office**; it no longer jumps into the last office used.
+- **Aadhaar Targets** (menu): the division admin, Aadhaar module admins and users with **Edit** on Aadhaar set a target (transactions and/or ₹ amount) for a period, for one office, every office, a sub division or the whole division. Pick a **Target period** to see target vs achieved, balance, achievement %, and status (Achieved / On track / Behind / Not achieved); Export CSV. Users with **View** see the report only.
+- Setup: run `supabase/aadhar-targets.sql` once (after `schema.sql` and `module-access.sql`).
+
 ### Area Directory (Area Data Collection)
 One common public link per division, `https://your-app.vercel.app/area/<division-link>`, no login. Staff pick **Sub Division → HO / SO / BO → their office** and add the areas, streets, villages and addressees (firms, schools, banks) it delivers to, with an optional Beat No. Nothing is published until it is approved.
 - **Area Directory** (menu, module `area`): *Awaiting* — approve / reject one by one, per office or in bulk; *Directory* — search, edit, delete, add entries directly, Export CSV; *Offices* — offices with no areas / under 5, copy or WhatsApp a reminder; *Link & contact* — share the link, open / close it, and set the **"For any query, contact …"** person shown on the public page.

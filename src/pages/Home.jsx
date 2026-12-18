@@ -11,6 +11,7 @@ const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'],
 
 const QUICK = [
   ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue', 'aadhar'],
+  ['/aadhar/targets', 'Aadhaar Targets', 'tasks', 'tone-violet', 'aadhar'],
   ['/offices', 'Office Details', 'office', 'tone-amber'],
   ['/stock/indents', 'Sale Indent', 'cart', 'tone-green', 'stock'],
   ['/stock/main', 'Main Stock', 'layers', 'tone-teal', 'stock'],

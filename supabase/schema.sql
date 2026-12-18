@@ -153,6 +153,7 @@ create table if not exists public.aadhar_entries (
   entry_place     text not null default 'Office' constraint aadhar_entries_place_chk check (entry_place in ('Office', 'Camp')),
   camp_details    text not null default '',
   camp_address    text not null default '',
+  operator_id     text not null default '',   -- Aadhaar operator ID (optional)
   submitted_by    text,
   submitted_at    timestamptz not null default now(),
   updated_at      timestamptz not null default now(),
@@ -362,16 +363,16 @@ $$;
 
 create or replace function public.get_aadhar_entry(p_station uuid, p_date date)
 returns table (new_count int, mbu_count int, mbu_paid_count int, bio_count int, demo_count int,
-               entry_place text, camp_details text, camp_address text, submitted_by text, updated_at timestamptz)
+               entry_place text, camp_details text, camp_address text, operator_id text, submitted_by text, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
-  select new_count, mbu_count, mbu_paid_count, bio_count, demo_count, entry_place, camp_details, camp_address, submitted_by, updated_at
+  select new_count, mbu_count, mbu_paid_count, bio_count, demo_count, entry_place, camp_details, camp_address, operator_id, submitted_by, updated_at
   from aadhar_entries where station_ref = p_station and entry_date = p_date
 $$;
 
 create or replace function public.submit_aadhar(
   p_station uuid, p_date date, p_new int, p_mbu int, p_mbu_paid int, p_bio int, p_demo int,
   p_place text default 'Office', p_camp_details text default '', p_camp_address text default '',
-  p_name text default null, p_pin text default null)
+  p_name text default null, p_pin text default null, p_operator text default '')
 returns json
 language plpgsql security definer set search_path = public as $$
 declare
@@ -402,14 +403,15 @@ begin
   if p_place = 'Office' then p_camp_details := ''; p_camp_address := ''; end if;
 
   insert into aadhar_entries (station_ref, division_id, entry_date, new_count, mbu_count, mbu_paid_count, bio_count, demo_count,
-                              entry_place, camp_details, camp_address, submitted_by)
+                              entry_place, camp_details, camp_address, operator_id, submitted_by)
   values (p_station, v_div, p_date, p_new, p_mbu, p_mbu_paid, p_bio, p_demo,
           p_place, left(trim(coalesce(p_camp_details, '')), 200), left(trim(coalesce(p_camp_address, '')), 300),
-          left(nullif(trim(p_name), ''), 80))
+          left(trim(coalesce(p_operator, '')), 40), left(nullif(trim(p_name), ''), 80))
   on conflict (station_ref, entry_date) do update
     set new_count = excluded.new_count, mbu_count = excluded.mbu_count, mbu_paid_count = excluded.mbu_paid_count,
         bio_count = excluded.bio_count, demo_count = excluded.demo_count, entry_place = excluded.entry_place,
-        camp_details = excluded.camp_details, camp_address = excluded.camp_address, submitted_by = excluded.submitted_by
+        camp_details = excluded.camp_details, camp_address = excluded.camp_address,
+        operator_id = excluded.operator_id, submitted_by = excluded.submitted_by
   returning * into v_row;
 
   return json_build_object('ok', true, 'id', v_row.id, 'total', v_row.total, 'amount', v_row.amount);
@@ -454,7 +456,7 @@ grant select on public.aadhar_station_list to anon, authenticated;
 grant select on public.stock_balance to authenticated;
 grant execute on function public.division_public(text)                                 to anon, authenticated;
 grant execute on function public.get_aadhar_entry(uuid, date)                          to anon, authenticated;
-grant execute on function public.submit_aadhar(uuid, date, int, int, int, int, int, text, text, text, text, text) to anon, authenticated;
+grant execute on function public.submit_aadhar(uuid, date, int, int, int, int, int, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.aadhar_status(uuid, date)                              to anon, authenticated;
 grant execute on function public.aadhar_summary(date)                                   to authenticated;
 

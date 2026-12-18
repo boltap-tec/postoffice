@@ -62,7 +62,7 @@ export default function AadharReport() {
     .filter((e) => officeById[e.station_ref] && (!sub || officeById[e.station_ref].sub_division === sub))
     .map((e) => {
       const o = officeById[e.station_ref]
-      return { Date: fmtDate(e.entry_date), 'Sub Division': o.sub_division, Office_id: o.office_id, office_name: o.office_name, Station_ID: o.station_id, Place: e.entry_place, 'Camp details': e.camp_details, 'Camp address': e.camp_address, ...entryColumns(e), 'Updated by': e.submitted_by || '' }
+      return { Date: fmtDate(e.entry_date), 'Sub Division': o.sub_division, Office_id: o.office_id, office_name: o.office_name, Station_ID: o.station_id, Place: e.entry_place, 'Camp details': e.camp_details, 'Camp address': e.camp_address, 'Operator ID': e.operator_id || '', ...entryColumns(e), 'Updated by': e.submitted_by || '' }
     }))
 
   return (

@@ -8,6 +8,7 @@ const NAV = [
   ['/map', 'Map', 'map'],
   ['/aadhar', 'Aadhaar Dashboard', 'chart', true, 'aadhar'],
   ['/aadhar/report', 'Aadhaar Report', 'report', false, 'aadhar'],
+  ['/aadhar/targets', 'Aadhaar Targets', 'tasks', false, 'aadhar'],
   ['/stock', 'Stock Branch', 'box', false, 'stock'],
   ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
   ['/area', 'Area Directory', 'pin', false, 'area'],

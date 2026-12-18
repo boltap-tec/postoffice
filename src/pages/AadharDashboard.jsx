@@ -177,7 +177,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
             <button className="btn sm c-green" onClick={() => downloadCSV(`aadhar_offices_${division?.slug}_${from}_to_${to}.csv`, shown.map((r) => ({
               From: from, To: to, 'Sub Division': r.sub_division, Office_id: r.office_id, office_name: r.office_name, Station_ID: r.station_id,
               'Days updated': r.days, 'Days missed': days - r.days, 'Update %': pct(r.days, days), 'Nil performance': r.t.total ? 'No' : 'Yes',
-              'Camp days': r.camps, ...(single ? { Place: r.entry?.entry_place ?? '', 'Camp details': r.entry?.camp_details ?? '', 'Camp address': r.entry?.camp_address ?? '' } : {}),
+              'Camp days': r.camps, ...(single ? { Place: r.entry?.entry_place ?? '', 'Camp details': r.entry?.camp_details ?? '', 'Camp address': r.entry?.camp_address ?? '', 'Operator ID': r.entry?.operator_id ?? '' } : {}),
               ...entryColumns(r.t), 'Share of transactions %': pct(r.t.total, grand),
               ...(single ? { 'Updated by': r.entry?.submitted_by ?? '', 'Updated at': r.entry ? fmtTime(r.entry.updated_at) : '' } : {}),
             })))}>Export CSV</button>
@@ -203,7 +203,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
         </div>
         <WideTable view={view} onView={setView}>
           <table>
-            <thead><tr>{act && <th className="stick act-col">Action</th>}<th className={`stick ${act ? 'stick2' : ''}`}>Office</th><th>Status</th><th>Sub Division</th><th>Office ID</th><th>Station ID</th><th>{single ? 'Place' : 'Camp days'}</th>{COUNT_FIELDS.map((f) => <th key={f.key} className="num col-cnt">{f.short}</th>)}<th className="num col-cnt">Total</th><th className="num col-cnt">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num col-amt">{f.short}</th>)}{single && <th>By / at</th>}</tr></thead>
+            <thead><tr>{act && <th className="stick act-col">Action</th>}<th className={`stick ${act ? 'stick2' : ''}`}>Office</th><th>Status</th><th>Sub Division</th><th>Office ID</th><th>Station ID</th><th>{single ? 'Place' : 'Camp days'}</th>{single && <th>Operator ID</th>}{COUNT_FIELDS.map((f) => <th key={f.key} className="num col-cnt">{f.short}</th>)}<th className="num col-cnt">Total</th><th className="num col-cnt">Share %</th>{AMOUNT_FIELDS.map((f) => <th key={f.key} className="num col-amt">{f.short}</th>)}{single && <th>By / at</th>}</tr></thead>
             <tbody>
               {shown.map((r) => (
                 <tr key={r.id}>
@@ -214,6 +214,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
                   <td className="small">{single
                     ? (r.entry ? (r.entry.entry_place === 'Camp' ? <span title={r.entry.camp_address}>Camp: {r.entry.camp_details}<br /><span className="muted">{r.entry.camp_address}</span></span> : 'Office') : '')
                     : <span className="num">{r.camps || ''}</span>}</td>
+                  {single && <td>{r.entry?.operator_id || ''}</td>}
                   {COUNT_FIELDS.map((f) => <td key={f.key} className="num col-cnt">{r.days ? r.t[f.key] : ''}</td>)}
                   <td className="num col-cnt"><b>{r.days ? r.t.total : ''}</b></td>
                   <td className="num small col-cnt">{r.days ? `${pct(r.t.total, grand)}%` : ''}</td>
@@ -237,6 +238,7 @@ function AdminEntry({ row, divisionId, date, onClose, onSaved, onErr }) {
   const [v, setV] = useState({
     ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, row.entry?.[f.key] ?? ''])),
     entry_place: row.entry?.entry_place || 'Office', camp_details: row.entry?.camp_details || '', camp_address: row.entry?.camp_address || '',
+    operator_id: row.entry?.operator_id || '',
   })
   const [err, setErr] = useState('')
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value.replace(/\D/g, '') })
@@ -249,7 +251,7 @@ function AdminEntry({ row, divisionId, date, onClose, onSaved, onErr }) {
       station_ref: row.id, entry_date: date, division_id: divisionId,
       ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, Number(v[f.key] || 0)])),
       entry_place: v.entry_place, camp_details: camp ? v.camp_details.trim() : '', camp_address: camp ? v.camp_address.trim() : '',
-      submitted_by: 'Admin',
+      operator_id: v.operator_id.trim(), submitted_by: 'Admin',
     }, { onConflict: 'station_ref,entry_date' })
     if (error) return onErr(error)
     onSaved()
@@ -281,6 +283,7 @@ function AdminEntry({ row, divisionId, date, onClose, onSaved, onErr }) {
             <div className="field" key={f.key}><label>{f.label}</label><input inputMode="numeric" value={v[f.key]} onChange={set(f.key)} autoFocus={i === 0} /></div>
           ))}
         </div>
+        <div className="field"><label>Operator ID (optional)</label><input value={v.operator_id} onChange={setText('operator_id')} maxLength={40} /></div>
         <div className="amount-box">
           <div className="amount-row"><span>Total transactions</span><b>{countTotal(v)}</b></div>
           {AMOUNT_FIELDS.map((f) => (

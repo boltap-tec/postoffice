@@ -4,7 +4,7 @@ import { supabase } from '../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, errMsg } from '../utils'
 import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees } from '../aadhar'
 
-const EMPTY = { ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, ''])), entry_place: 'Office', camp_details: '', camp_address: '' }
+const EMPTY = { ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, ''])), entry_place: 'Office', camp_details: '', camp_address: '', operator_id: '' }
 
 // Public page for office staff: /d/<division-link>. No login.
 export default function PublicEntry() {
@@ -82,7 +82,7 @@ function OfficePicker({ offices, onPick }) {
 }
 
 function UpdateForm({ division, offices }) {
-  const key = `po.office.${division.slug}`
+  // Opening the link always starts on "Find your office" (the last office is no longer reopened).
   const [office, setOffice] = useState(null)
   const [date, setDate] = useState(todayIST())
   const [v, setV] = useState(EMPTY)
@@ -93,12 +93,6 @@ function UpdateForm({ division, offices }) {
   const [err, setErr] = useState('')
   const [done, setDone] = useState(null)
 
-  // Remember the last office used on this phone.
-  useEffect(() => {
-    const id = localStorage.getItem(key)
-    if (id && offices.length) setOffice(offices.find((o) => o.id === id) || null)
-  }, [offices])
-
   useEffect(() => {
     if (!office) return
     setExisting(null); setErr('')
@@ -108,11 +102,12 @@ function UpdateForm({ division, offices }) {
       setV(e ? {
         ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, String(e[f.key] ?? 0)])),
         entry_place: e.entry_place || 'Office', camp_details: e.camp_details || '', camp_address: e.camp_address || '',
-      } : EMPTY)
+        operator_id: e.operator_id || '',
+      } : { ...EMPTY, operator_id: localStorage.getItem(`po.operator.${office.id}`) || '' })
     })
   }, [office, date])
 
-  const pickOffice = (o) => { setOffice(o); localStorage.setItem(key, o.id); setDone(null) }
+  const pickOffice = (o) => { setOffice(o); setDone(null) }
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value.replace(/\D/g, '').slice(0, 6) })
   const setText = (k) => (e) => setV({ ...v, [k]: e.target.value })
   const total = countTotal(v)
@@ -129,11 +124,12 @@ function UpdateForm({ division, offices }) {
       p_station: office.id, p_date: date, p_new: Number(v.new_count), p_mbu: Number(v.mbu_count),
       p_mbu_paid: Number(v.mbu_paid_count), p_bio: Number(v.bio_count), p_demo: Number(v.demo_count),
       p_place: v.entry_place, p_camp_details: camp ? v.camp_details.trim() : '', p_camp_address: camp ? v.camp_address.trim() : '',
-      p_name: name || null, p_pin: pin || null,
+      p_name: name || null, p_pin: pin || null, p_operator: v.operator_id.trim(),
     })
     setBusy(false)
     if (error) return setErr(errMsg(error))
     localStorage.setItem('po.name', name)
+    localStorage.setItem(`po.operator.${office.id}`, v.operator_id.trim())
     if (pin) localStorage.setItem(`po.pin.${division.slug}`, pin)
     setDone({ office, date, ...v, total, ...amounts })
     setOffice(null)
@@ -207,6 +203,7 @@ function UpdateForm({ division, offices }) {
       <div className="total-line">Total transactions: <b>{total}</b></div>
       <AmountBox a={amounts} />
 
+      <div className="field"><label>Operator ID (optional)</label><input value={v.operator_id} onChange={setText('operator_id')} maxLength={40} placeholder="Aadhaar operator ID" autoCapitalize="characters" /></div>
       <div className="field"><label>Your name (optional)</label><input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} /></div>
       {division.pin_required && (
         <div className="field"><label>Division PIN</label><input value={pin} onChange={(e) => setPin(e.target.value)} inputMode="numeric" /></div>
