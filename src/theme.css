@@ -58,6 +58,7 @@ a.tile:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 14px 28px 
 .tile.tone-amber  { --g: var(--g-orange); --glow: rgba(234, 88, 12, .35); }
 .tile.tone-violet { --g: var(--g-violet); --glow: rgba(124, 58, 237, .35); }
 .tile.tone-teal   { --g: var(--g-teal);   --glow: rgba(13, 148, 136, .35); }
+.tile.tone-rose   { --g: var(--g-red);    --glow: rgba(225, 29, 72, .35); }
 .tile.disabled { --g: var(--g-slate); --glow: rgba(71, 85, 105, .25); opacity: .7; }
 
 /* IT desk quick actions → same coloured tiles */
@@ -105,7 +106,7 @@ a.tile:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 14px 28px 
 
 /* segmented switches & nav */
 .seg { background: #e6ebf3; }
-.seg button.on { background: var(--g-navy); color: #fff; box-shadow: 0 3px 10px rgba(18, 48, 94, .3); }
+.seg button.on, .seg a.on { background: var(--g-navy); color: #fff; box-shadow: 0 3px 10px rgba(18, 48, 94, .3); }
 .nav a.active { color: #fff; background: var(--g-red); box-shadow: 0 3px 10px rgba(225, 29, 72, .3); }
 :root .it-nav a.active { color: #fff; background: var(--g-navy); }
 

@@ -11,6 +11,7 @@ const NAV = [
   ['/stock', 'Stock Branch', 'box', false, 'stock'],
   ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
   ['/area', 'Area Directory', 'pin', false, 'area'],
+  ['/ccc', 'Complaints & RTI', 'alert', false, 'ccc'],
   ['/mmu', 'MMU Report', 'truck'],
 ]
 

@@ -7,11 +7,13 @@ import { useCanEdit } from '../auth'
 
 /*
   Generic list + add/edit/delete for a division-owned table.
-  columns: [{ key, label, type: 'text'|'number'|'date'|'select'|'textarea', options: [{value,label}],
+  columns: [{ key, label, type: 'text'|'number'|'date'|'select'|'combo'|'textarea', options: [{value,label}],
+              suggest: [text] (combo: a list to pick from, any other text allowed too),
               required, hideInTable, hideInForm, render(row), cellText(row), help }]
+  rowActions(row, reload): extra buttons shown before Edit / Delete (edit users only).
 */
 export default function CrudTable({ table, divisionId, columns, order = [], searchKeys = [], derive, newRow = {},
-  exportName, filterRow, footer, toolbar, onChanged, emptyText = 'Nothing here yet.' }) {
+  exportName, filterRow, footer, toolbar, onChanged, rowActions, emptyText = 'Nothing here yet.' }) {
   const canEdit = useCanEdit()
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
@@ -86,6 +88,7 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
                   {tableCols.map((c) => <td key={c.key} className={c.type === 'number' ? 'num' : ''}>{c.render ? c.render(r) : text(c, r)}</td>)}
                   {canEdit && (
                     <td className="right nowrap">
+                      {rowActions?.(r, load)}{' '}
                       <button className="btn sm" onClick={() => setEditing(r)}>Edit</button>{' '}
                       <button className="btn sm danger" onClick={() => remove(r)}>Delete</button>
                     </td>
@@ -122,6 +125,11 @@ function EditForm({ row, columns, derive, onSave, onCancel }) {
                   <option value="">—</option>
                   {c.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
                 </select>
+              ) : c.type === 'combo' ? (
+                <>
+                  <input list={`dl-${c.key}`} value={r[c.key] ?? ''} onChange={set(c.key)} autoComplete="off" />
+                  <datalist id={`dl-${c.key}`}>{(c.suggest || []).map((o) => <option key={o} value={o} />)}</datalist>
+                </>
               ) : c.type === 'textarea' ? (
                 <textarea rows={5} value={r[c.key] ?? ''} onChange={set(c.key)} />
               ) : (

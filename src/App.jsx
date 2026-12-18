@@ -28,6 +28,8 @@ const MainStock = lazy(() => import('./pages/stock/MainStock'))
 const InvoiceReport = lazy(() => import('./pages/stock/InvoiceReport'))
 const PurchaseReport = lazy(() => import('./pages/stock/PurchaseReport'))
 const StockImport = lazy(() => import('./pages/stock/StockImport'))
+const CccComplaints = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Complaints })))
+const CccRti = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Rti })))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
 // IT Asset Desk (System Admin module)
@@ -128,6 +130,9 @@ export default function App() {
         <Route path="/aadhar" element={<Protected module="aadhar"><AadharDashboard /></Protected>} />
         <Route path="/aadhar/report" element={<Protected module="aadhar"><AadharReport /></Protected>} />
         <Route path="/area" element={<Protected module="area"><AreaAdmin /></Protected>} />
+        <Route path="/ccc" element={<Navigate to="/ccc/complaints" replace />} />
+        <Route path="/ccc/complaints" element={<Protected module="ccc"><CccComplaints /></Protected>} />
+        <Route path="/ccc/rti" element={<Protected module="ccc"><CccRti /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />

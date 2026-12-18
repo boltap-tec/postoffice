@@ -118,6 +118,10 @@ input.big { font-size: 24px; text-align: center; font-weight: 700; padding: 12px
 .seg button { border: 0; background: transparent; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .15s, color .15s; }
 .seg button:hover { color: var(--ink); }
 .seg button.on { background: #fff; color: var(--red); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.seg a { padding: 7px 14px; border-radius: 9px; font-weight: 600; color: var(--muted); text-decoration: none; transition: background .15s, color .15s; }
+.seg a:hover { color: var(--ink); }
+.seg a.on { background: #fff; color: var(--red); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.seg.wrap-seg { flex-wrap: wrap; }
 .seg.wide { display: flex; margin: 0 0 14px; }
 .seg.wide button { flex: 1; padding: 10px; }
 
@@ -182,6 +186,7 @@ a.tile:hover .tile-go { color: var(--accent); transform: translateX(3px); }
 .tone-amber { --accent: #c77700; --accent-bg: #fff3dc; }
 .tone-violet { --accent: #6d4bc9; --accent-bg: #f0ebfc; }
 .tone-teal { --accent: #0f8a8a; --accent-bg: #e3f5f5; }
+.tone-rose { --accent: #e11d48; --accent-bg: #ffe4e6; }
 .section-title { display: flex; align-items: center; gap: 8px; font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 6px 0 10px; }
 .section-title::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .linkbox { background: #f8f9fb; border: 1px dashed #cfd4dc; border-radius: 10px; padding: 10px 12px; margin: 8px 0; word-break: break-all; font-weight: 600; }
@@ -291,6 +296,8 @@ table.lines select, table.lines input { width: 100%; }
   .no-print, .crumbs, .main > .row, .toast { display: none !important; }
   .main { padding: 0; max-width: none; }
   .print-only { display: block; }
+  .ccc-page .table-wrap { max-height: none !important; overflow: visible; }
+  .ccc-page .card > .row, .ccc-page td.right.nowrap, .ccc-page th:empty { display: none !important; }
   .invoice { page-break-after: always; break-after: page; font-size: 13px; color: #000; }
   .invoice:last-child { page-break-after: auto; break-after: auto; }
 }

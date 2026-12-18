@@ -6,8 +6,8 @@ import { copyText, divisionLink, errMsg } from '../utils'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
 
-const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area' }
-const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'] }
+const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area', ccc: '/ccc' }
+const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'], ccc: ['alert', 'tone-rose'] }
 
 const QUICK = [
   ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue', 'aadhar'],
