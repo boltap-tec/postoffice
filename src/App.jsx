@@ -1,5 +1,5 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { lazy, Suspense, Component } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { configured } from './supabase'
 import { AuthProvider, useAuth, ModuleCtx } from './auth'
 import Layout from './components/Layout'
@@ -52,6 +52,7 @@ const STOCK_ROUTES = [
 // module: the screen belongs to that module (needs View); edit: the screen only changes data (needs Edit).
 function Protected({ children, superOnly, module, edit, users }) {
   const { session, profile, loading, isSuper, levelOf, canManageUsers } = useAuth()
+  const { pathname } = useLocation()
   if (loading) return <div className="center loading"><span className="spinner" />Loading…</div>
   if (!session) return <Navigate to="/login" replace />
   if (!profile) return <div className="center loading"><span className="spinner" />Loading profile…</div>
@@ -62,11 +63,35 @@ function Protected({ children, superOnly, module, edit, users }) {
     <Layout>
       <ModuleCtx.Provider value={module || null}>
         {blocked ? <NoAccess edit={edit && levelOf(module) >= 1} /> : (
-          <Suspense fallback={<div className="loading"><span className="spinner" />Loading…</div>}>{children}</Suspense>
+          // Keyed by path: a fresh boundary shows the spinner right away instead of React
+          // holding the previous page on screen while the next page's code downloads.
+          <PageBoundary key={pathname}>
+            <Suspense fallback={<div className="loading"><span className="spinner" />Loading…</div>}>{children}</Suspense>
+          </PageBoundary>
         )}
       </ModuleCtx.Provider>
     </Layout>
   )
+}
+
+// A page's code failed to load (usually the site was redeployed while this tab was open,
+// so the old file names no longer exist). Reload once to pick up the new version.
+class PageBoundary extends Component {
+  state = { error: null }
+  static getDerivedStateFromError(error) { return { error } }
+  componentDidCatch(error) {
+    const chunk = /dynamically imported module|Failed to fetch|Importing a module script failed|error loading/i.test(String(error?.message))
+    const key = 'chunk-reload:' + window.location.pathname
+    if (chunk && !sessionStorage.getItem(key)) { sessionStorage.setItem(key, '1'); window.location.reload() }
+  }
+  render() {
+    if (!this.state.error) return this.props.children
+    return (
+      <div className="card warn">
+        This page could not be loaded. <button className="btn sm" onClick={() => window.location.reload()}>Reload</button>
+      </div>
+    )
+  }
 }
 
 function NoAccess({ edit }) {
