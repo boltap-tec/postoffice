@@ -100,10 +100,10 @@ export default function Offices() {
         {divisionId && (
           <>
             {canEdit && <label className="btn primary">Upload Excel / CSV<input type="file" accept=".xlsx,.csv" hidden onChange={onFile} /></label>}
-            {canEdit && <button className="btn" onClick={downloadTemplate}>Download template</button>}
+            {canEdit && <button className="btn c-teal" onClick={downloadTemplate}>Download template</button>}
             {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stationText: '' })}>Add office</button>}
             {!canEdit && <span className="pill ok" style={{ alignSelf: 'center' }}>View only</span>}
-            <button className="btn" onClick={() => writeWorkbook(`Office_Details_${division?.slug}.xlsx`, [{ sheet: 'Office_Details', rows: exportRows(offices) }]).catch(fail)}>Export</button>
+            <button className="btn c-green" onClick={() => writeWorkbook(`Office_Details_${division?.slug}.xlsx`, [{ sheet: 'Office_Details', rows: exportRows(offices) }]).catch(fail)}>Export</button>
           </>
         )}
       </div>

@@ -36,7 +36,7 @@ export function Register({ divisionId, fixedKind, title = 'Asset register' }) {
         <h3 style={{ margin: 0 }}>{title}</h3>
         <div className="row wrap gap">
           {canEdit && <Link to="/it/assets/new" className="btn primary">+ Add asset</Link>}
-          <button className="btn" onClick={doExport}>Export to Excel</button>
+          <button className="btn c-green" onClick={doExport}>Export to Excel</button>
         </div>
       </div>
       <div className="grid4">

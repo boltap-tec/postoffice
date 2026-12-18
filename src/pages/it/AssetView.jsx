@@ -74,7 +74,7 @@ function View({ divisionId, id }) {
           </div>
           <div className="it-actions no-print">
             {canEdit && <Link className="btn" to={`/it/assets/${id}/edit`}>Edit</Link>}
-            <button className="btn" onClick={() => window.print()}>History sheet (print / PDF)</button>
+            <button className="btn c-violet" onClick={() => window.print()}>History sheet (print / PDF)</button>
           </div>
         </div>
         {canEdit && <div className="it-actions no-print" style={{ marginTop: 14 }}>

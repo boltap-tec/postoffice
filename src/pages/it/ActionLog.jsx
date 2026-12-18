@@ -96,7 +96,7 @@ function Log({ divisionId, action }) {
       <div className="row wrap gap">
         {canEdit && <button className="btn primary" onClick={() => setPicking(true)}>+ New {cfg.title.toLowerCase()}</button>}
         <input className="grow" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search" />
-        <button className="btn" onClick={doExport}>Export</button>
+        <button className="btn c-green" onClick={doExport}>Export</button>
         <span className="muted small" style={{ alignSelf: 'center' }}>{shown.length} entries</span>
       </div>
       <div className="table-wrap" style={{ marginTop: 10, maxHeight: '66vh' }}>

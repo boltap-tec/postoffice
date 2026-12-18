@@ -170,7 +170,7 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
     <div className="card">
       <div className="row between wrap gap">
         <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="chart" size={16} /></span>{title}</h3>
-        {exportName && <button className="btn sm" onClick={() => downloadCSV(exportName, [...groups.map((g) => csvRow(g, g.name ?? g.key)), csvRow(all, 'TOTAL')])}>Export CSV</button>}
+        {exportName && <button className="btn sm c-green" onClick={() => downloadCSV(exportName, [...groups.map((g) => csvRow(g, g.name ?? g.key)), csvRow(all, 'TOTAL')])}>Export CSV</button>}
       </div>
       <WideTable view={view} onView={setView}>
         <table>

@@ -108,8 +108,8 @@ export default function AadharReport() {
             <div className="row between wrap gap">
               <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="office" size={16} /></span>Office wise performance — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}</h3>
               <div className="row gap">
-                <button className="btn sm" onClick={exportSummary}>Export summary</button>
-                <button className="btn sm" onClick={exportDaily}>Export day-wise</button>
+                <button className="btn sm c-green" onClick={exportSummary}>Export summary</button>
+                <button className="btn sm c-green" onClick={exportDaily}>Export day-wise</button>
               </div>
             </div>
             <div className="row wrap gap" style={{ margin: '10px 0' }}>

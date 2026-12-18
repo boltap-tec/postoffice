@@ -104,7 +104,7 @@ function ProductReport({ divisionId }) {
         <select value={only} onChange={(e) => setOnly(e.target.value)} aria-label="Which assets">
           <option value="">All assets</option><option value="working">Working only</option><option value="faulty">Faulty only</option><option value="stock">In stock only</option>
         </select>
-        <button className="btn" onClick={doExport}>Export to Excel</button>
+        <button className="btn c-green" onClick={doExport}>Export to Excel</button>
         <span className="muted small" style={{ alignSelf: 'center' }}>{it.loaded ? `${rows.length} assets · ${names.length} offices` : 'Loading…'}</span>
       </div>
       {err && <div className="error">{err}</div>}
@@ -154,7 +154,7 @@ function CostReport({ divisionId }) {
       <div className="row wrap gap" style={{ alignItems: 'flex-end', marginBottom: 10 }}>
         <div className="field" style={{ margin: 0 }}><label htmlFor="cr-f">From</label><input id="cr-f" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}><label htmlFor="cr-t">To</label><input id="cr-t" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></div>
-        <button className="btn" disabled={!list.length} onClick={() => writeWorkbook('Service_Refill_Cost.xlsx', [{ sheet: 'Cost', rows: [['Office', 'Service ₹', 'Refill ₹', 'Total ₹'], ...list.map(([o, v]) => [o, v.svc, v.refill, v.svc + v.refill])] }]).catch((e) => setErr(errMsg(e)))}>Export to Excel</button>
+        <button className="btn c-green" disabled={!list.length} onClick={() => writeWorkbook('Service_Refill_Cost.xlsx', [{ sheet: 'Cost', rows: [['Office', 'Service ₹', 'Refill ₹', 'Total ₹'], ...list.map(([o, v]) => [o, v.svc, v.refill, v.svc + v.refill])] }]).catch((e) => setErr(errMsg(e)))}>Export to Excel</button>
       </div>
       {err && <div className="error">{err}</div>}
       <div className="stats">

@@ -76,7 +76,7 @@ function Inner({ divisionId }) {
           </select>
         </div>
         <input className="grow" placeholder="Search office / S.O / indent no" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={doExport}>Export</button>
+        <button className="btn c-green" onClick={doExport}>Export</button>
       </div>
 
       {totals.length > 0 && (

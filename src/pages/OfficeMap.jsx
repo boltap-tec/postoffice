@@ -291,7 +291,7 @@ export default function OfficeMap() {
                 <button className={`btn big ${tripIds.includes(sel.id) ? 'primary' : ''}`} onClick={() => toggleTrip(sel)}>
                   <Icon name="route" size={18} />{tripIds.includes(sel.id) ? 'In trip' : 'Add to trip'}
                 </button>
-                <a className="btn big" href={`https://wa.me/?text=${encodeURIComponent(share(sel))}`} target="_blank" rel="noreferrer">Share</a>
+                <a className="btn big c-wa" href={`https://wa.me/?text=${encodeURIComponent(share(sel))}`} target="_blank" rel="noreferrer">Share</a>
               </div>
               <dl className="office-facts">
                 {sel.office_type === 'BPO' && sel.sub_office_name && <><dt>Account S.O</dt><dd>{sel.sub_office_name}</dd></>}

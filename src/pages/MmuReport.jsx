@@ -193,7 +193,7 @@ function Results({ report, view, setView, onToast }) {
           <button className="btn primary" disabled={working} onClick={downloadAll}>Download all ({files.length})</button>
         </div>
         <div className="row wrap gap">
-          {files.map((f) => <button key={f.name} className="btn sm" disabled={working} onClick={() => download(f)}>⬇ {f.name}</button>)}
+          {files.map((f) => <button key={f.name} className="btn sm c-teal" disabled={working} onClick={() => download(f)}>⬇ {f.name}</button>)}
         </div>
       </div>
 

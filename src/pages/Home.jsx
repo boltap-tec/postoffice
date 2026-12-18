@@ -6,8 +6,8 @@ import { copyText, divisionLink, errMsg } from '../utils'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
 
-const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it' }
-const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'] }
+const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area' }
+const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'] }
 
 const QUICK = [
   ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue', 'aadhar'],
@@ -47,7 +47,7 @@ export function DivisionLinkCard({ division, onToast }) {
       <div className="linkbox"><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
       <div className="row wrap gap">
         <button className="btn" onClick={async () => { await copyText(link); onToast({ text: 'Link copied' }) }}>Copy link</button>
-        <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
+        <a className="btn c-wa" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">Share on WhatsApp</a>
       </div>
       <div className="row wrap gap" style={{ marginTop: 12, alignItems: 'flex-end' }}>
         <div className="field" style={{ margin: 0 }}>

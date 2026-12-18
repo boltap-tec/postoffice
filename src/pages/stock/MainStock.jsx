@@ -54,7 +54,7 @@ function Inner({ divisionId }) {
         <div className="stat"><div className="stat-value">₹{fmtNum(value, 0)}</div><div className="stat-label">Total purchased value</div></div>
       </div>
       <div className="card">
-        <div className="row between wrap gap"><p className="muted small" style={{ margin: 0 }}>Available = purchased − issued. Tap an item to see its purchases and issues.</p><button className="btn sm" onClick={doExport}>Export</button></div>
+        <div className="row between wrap gap"><p className="muted small" style={{ margin: 0 }}>Available = purchased − issued. Tap an item to see its purchases and issues.</p><button className="btn sm c-green" onClick={doExport}>Export</button></div>
         <div className="table-wrap" style={{ marginTop: 10, maxHeight: '70vh' }}>
           <table>
             <thead><tr><th>Item_Name</th><th className="num">Total_Available_Qty</th><th>Item_ID</th><th className="num">Purchased</th><th className="num">Issued</th><th className="num">Total_Amount_Purchased</th><th>Item_Description</th><th>Unit_Type</th></tr></thead>

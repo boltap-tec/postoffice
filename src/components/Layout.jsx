@@ -10,6 +10,7 @@ const NAV = [
   ['/aadhar/report', 'Aadhaar Report', 'report', false, 'aadhar'],
   ['/stock', 'Stock Branch', 'box', false, 'stock'],
   ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
+  ['/area', 'Area Directory', 'pin', false, 'area'],
   ['/mmu', 'MMU Report', 'truck'],
 ]
 

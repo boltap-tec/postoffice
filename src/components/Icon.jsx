@@ -37,6 +37,11 @@ const PATHS = {
   printer: 'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
   wifi: 'M2 9a15 15 0 0120 0M5 12.5a10 10 0 0114 0M8.5 16a5 5 0 017 0M12 19.5h.01',
   menu: 'M4 6h16M4 12h16M4 18h16',
+  chevron: 'M9 6l6 6-6 6',
+  back: 'M15 6l-6 6 6 6',
+  mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
 }
 
 export default function Icon({ name, size = 20, className = '' }) {

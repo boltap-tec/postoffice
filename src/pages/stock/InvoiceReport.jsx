@@ -87,8 +87,8 @@ function Inner({ divisionId, division }) {
           <button className="btn primary" disabled={busy}>{busy ? 'Loading…' : 'Submit'}</button>
           {rows && rows.length > 0 && (
             <>
-              <button type="button" className="btn print-btn" onClick={() => window.print()}>🖨 Print_Invoice ({invoices.length})</button>
-              <button type="button" className="btn" onClick={exportXlsx}>Export</button>
+              <button type="button" className="btn c-violet" onClick={() => window.print()}>🖨 Print_Invoice ({invoices.length})</button>
+              <button type="button" className="btn c-green" onClick={exportXlsx}>Export</button>
             </>
           )}
         </div>

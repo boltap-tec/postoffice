@@ -171,10 +171,10 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
             {(filter === 'pending' || filter === 'nil') && listCount > 0 && (
               <>
                 <button className="btn sm" onClick={async () => { await copyText(listText); onToast({ text: `${listCount} ${listName} offices copied` }) }}>Copy {listName} list</button>
-                <a className="btn sm" href={`https://wa.me/?text=${encodeURIComponent(listText)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <a className="btn sm c-wa" href={`https://wa.me/?text=${encodeURIComponent(listText)}`} target="_blank" rel="noreferrer">WhatsApp</a>
               </>
             )}
-            <button className="btn sm" onClick={() => downloadCSV(`aadhar_offices_${division?.slug}_${from}_to_${to}.csv`, shown.map((r) => ({
+            <button className="btn sm c-green" onClick={() => downloadCSV(`aadhar_offices_${division?.slug}_${from}_to_${to}.csv`, shown.map((r) => ({
               From: from, To: to, 'Sub Division': r.sub_division, Office_id: r.office_id, office_name: r.office_name, Station_ID: r.station_id,
               'Days updated': r.days, 'Days missed': days - r.days, 'Update %': pct(r.days, days), 'Nil performance': r.t.total ? 'No' : 'Yes',
               'Camp days': r.camps, ...(single ? { Place: r.entry?.entry_place ?? '', 'Camp details': r.entry?.camp_details ?? '', 'Camp address': r.entry?.camp_address ?? '' } : {}),

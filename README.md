@@ -34,6 +34,14 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 - Division admins keep full access to every module of their division. The rules are enforced in the database, not just hidden in the screens.
 - Existing databases: run `supabase/module-access.sql` once (after `schema.sql` and `it-inventory.sql`).
 
+### Area Directory (Area Data Collection)
+One common public link per division, `https://your-app.vercel.app/area/<division-link>`, no login. Staff pick **Sub Division → HO / SO / BO → their office** and add the areas, streets, villages and addressees (firms, schools, banks) it delivers to, with an optional Beat No. Nothing is published until it is approved.
+- **Area Directory** (menu, module `area`): *Awaiting* — approve / reject one by one, per office or in bulk; *Directory* — search, edit, delete, add entries directly, Export CSV; *Offices* — offices with no areas / under 5, copy or WhatsApp a reminder; *Link & contact* — share the link, open / close it, and set the **"For any query, contact …"** person shown on the public page.
+- **Who approves**: the division admin and users given **Edit** (or **Admin**) on *Area Directory* in **Users & Access**. Contact person and link status: division admin or Area Directory module admin.
+- Staff can edit or withdraw what they sent from the same phone while it awaits approval; changes to an approved entry go for approval as a correction.
+- Public **PIN Code Directory** search: `/area/<division-link>/directory`.
+- Setup: run `supabase/area-directory.sql` once (after `schema.sql` and `module-access.sql`).
+
 ### Map
 **Map** (menu and Home tile) shows every office of the division on a map, coloured by type (H.O, S.O, B.O, Sub Division, Division). Made for field visits:
 - **Near me** lists the closest offices with distance and follows your position; **Navigate** opens Google Maps turn-by-turn driving to the office.

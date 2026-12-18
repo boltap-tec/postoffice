@@ -1,0 +1,133 @@
+/* =====================================================================
+   Vivid theme — gradient section headers, colourful one-click tiles,
+   colour-coded action buttons. Loaded after styles.css, so it restyles
+   every page of the portal without touching page code.
+   ===================================================================== */
+:root {
+  --g-navy:   linear-gradient(100deg, #12305e 0%, #1d4f8f 55%, #1586a3 100%);
+  --g-blue:   linear-gradient(135deg, #1e40af, #2563eb 60%, #3b82f6);
+  --g-sky:    linear-gradient(135deg, #0369a1, #0ea5e9);
+  --g-red:    linear-gradient(135deg, #be123c, #e11d48 60%, #f43f5e);
+  --g-orange: linear-gradient(135deg, #c2410c, #ea580c 55%, #f97316);
+  --g-amber:  linear-gradient(135deg, #b45309, #d97706 55%, #f59e0b);
+  --g-green:  linear-gradient(135deg, #047857, #059669 55%, #10b981);
+  --g-teal:   linear-gradient(135deg, #0f766e, #0d9488 55%, #14b8a6);
+  --g-violet: linear-gradient(135deg, #5b21b6, #7c3aed 55%, #8b5cf6);
+  --g-pink:   linear-gradient(135deg, #be185d, #db2777 55%, #ec4899);
+  --g-slate:  linear-gradient(135deg, #334155, #475569 60%, #64748b);
+  --g-wa:     linear-gradient(135deg, #128c4a, #1fa855 60%, #25d366);
+  --navy: #12305e;
+  --pad: 18px;
+}
+body { background: radial-gradient(circle at 0 0, #eef3fb, transparent 40%), var(--bg); background-attachment: fixed; }
+
+/* ---------- section header bars (card > h3) ---------- */
+.card { --pad: 18px; border-radius: 16px; border-color: #e3e8f0; box-shadow: 0 2px 4px rgba(16, 24, 40, .04), 0 8px 24px rgba(18, 48, 94, .07); }
+.card > h3:first-child {
+  margin: calc(var(--pad) * -1) calc(var(--pad) * -1) 16px; padding: 12px var(--pad);
+  background: var(--g-navy); color: #fff; border-radius: 15px 15px 0 0;
+  font-size: 16px; font-weight: 800; letter-spacing: .01em; text-shadow: 0 1px 1px rgba(0, 0, 0, .2);
+  box-shadow: inset 0 -3px 0 rgba(255, 255, 255, .12);
+}
+.card > h3:first-child > .icon { width: 28px; height: 28px; padding: 5px; border-radius: 8px; background: #f59e0b; color: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .2); }
+.card > h3:first-child .h3-icon { background: #f59e0b; color: #fff; }
+.card > h3:first-child .badge { background: rgba(255, 255, 255, .2); color: #fff; }
+.card > h3:first-child .muted { color: rgba(255, 255, 255, .8); }
+.card > h3:first-child a { color: #fde68a; }
+.card.warn > h3:first-child { background: var(--g-amber); }
+.filter-card { border-top: 0; }
+
+/* page titles & section labels */
+.page-head h2, .map-head h2 { background: var(--g-navy); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.page-head .icon-badge { background: var(--g-navy); color: #fff; box-shadow: 0 6px 14px rgba(18, 48, 94, .3); }
+.section-title { color: var(--navy); font-weight: 800; }
+.section-title::before { content: ''; width: 6px; height: 18px; border-radius: 3px; background: linear-gradient(180deg, #f59e0b, #ea580c); }
+.section-title::after { height: 2px; background: linear-gradient(90deg, #c7d2e6, transparent); }
+
+/* ---------- colourful one-click tiles ---------- */
+.tile { --g: var(--g-red); --glow: rgba(225, 29, 72, .35); background: var(--g); border: 0; color: #fff; box-shadow: 0 6px 16px var(--glow); }
+.tile::after { inset: auto -30px -50px auto; width: 140px; height: 140px; border-radius: 50%; background: rgba(255, 255, 255, .1); opacity: 1; }
+.tile::before { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(255, 255, 255, .14), transparent 45%); pointer-events: none; }
+a.tile:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 14px 28px var(--glow); }
+.tile .muted { color: rgba(255, 255, 255, .88); }
+.tile .icon-badge { background: rgba(255, 255, 255, .2); color: #fff; border: 1px solid rgba(255, 255, 255, .3); box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+.tile .tile-go, a.tile:hover .tile-go { color: #fff; }
+.tile .badge.grey { background: rgba(255, 255, 255, .25); color: #fff; }
+.tile.tone-blue   { --g: var(--g-blue);   --glow: rgba(37, 99, 235, .35); }
+.tile.tone-green  { --g: var(--g-green);  --glow: rgba(5, 150, 105, .35); }
+.tile.tone-amber  { --g: var(--g-orange); --glow: rgba(234, 88, 12, .35); }
+.tile.tone-violet { --g: var(--g-violet); --glow: rgba(124, 58, 237, .35); }
+.tile.tone-teal   { --g: var(--g-teal);   --glow: rgba(13, 148, 136, .35); }
+.tile.disabled { --g: var(--g-slate); --glow: rgba(71, 85, 105, .25); opacity: .7; }
+
+/* IT desk quick actions → same coloured tiles */
+:root .it-qa { background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 82%, #000), var(--tone) 60%, color-mix(in srgb, var(--tone) 70%, #fff));
+  color: #fff; border: 0; box-shadow: 0 6px 16px color-mix(in srgb, var(--tone) 35%, transparent); }
+:root .it-qa .it-badge { background: rgba(255, 255, 255, .2); color: #fff; }
+:root .it-card { border-top-width: 0; overflow: hidden; padding-top: 0; }
+:root .it-card-head { margin: 0 -14px 8px; padding: 12px 14px; background: linear-gradient(100deg, color-mix(in srgb, var(--tone) 85%, #000), var(--tone)); color: #fff; }
+:root .it-card-head .it-badge { background: rgba(255, 255, 255, .2); color: #fff; }
+
+/* ---------- stat cards → solid gradients ---------- */
+.stat { --g: var(--g-navy); background: var(--g) !important; border: 0; color: #fff !important; box-shadow: 0 6px 16px rgba(18, 48, 94, .18); }
+.stat::before { display: none; }
+.stat::after { content: ''; position: absolute; right: -24px; bottom: -40px; width: 110px; height: 110px; border-radius: 50%; background: rgba(255, 255, 255, .1); pointer-events: none; }
+.stats > .stat:nth-child(5n+2) { --g: var(--g-sky); }
+.stats > .stat:nth-child(5n+3) { --g: var(--g-violet); }
+.stats > .stat:nth-child(5n+4) { --g: var(--g-teal); }
+.stats > .stat:nth-child(5n+5) { --g: var(--g-orange); }
+.stats > .stat.ok, .stat.ok { --g: var(--g-green); }
+.stats > .stat.bad, .stat.bad { --g: var(--g-red); }
+.stats > .stat.warn, .stats > .stat.amber, .stat.warn, .stat.amber { --g: var(--g-amber); }
+.stats > .stat.info, .stat.info { --g: var(--g-blue); }
+.stats > .stat.violet, .stat.violet { --g: var(--g-violet); }
+.stats > .stat.teal, .stat.teal { --g: var(--g-teal); }
+.stat .stat-value, .stat .stat-label, .stat.ok .stat-value, .stat.bad .stat-value, .stat.warn .stat-value,
+.stat.violet .stat-value, .stat.teal .stat-value { color: #fff; }
+.stat .stat-label, .stat .stat-hint { color: rgba(255, 255, 255, .88); }
+.stat .stat-icon { background: rgba(255, 255, 255, .2); color: #fff; }
+.stat.active { outline: 0; box-shadow: 0 0 0 3px #fff, 0 0 0 6px rgba(18, 48, 94, .45), 0 10px 22px rgba(18, 48, 94, .25); transform: translateY(-2px); }
+.stat .bar { background: rgba(255, 255, 255, .25); }
+
+/* ---------- buttons ---------- */
+.btn { border-radius: 10px; font-weight: 700; }
+.btn.primary, .btn.c-blue { background: linear-gradient(135deg, #12305e, #1d4ed8); border-color: transparent; color: #fff; box-shadow: 0 4px 12px rgba(29, 78, 216, .3); }
+.btn.primary:hover, .btn.c-blue:hover { background: linear-gradient(135deg, #0d2347, #1e40af); }
+.btn.c-green, .btn.c-orange, .btn.c-violet, .btn.c-teal, .btn.c-wa, .btn.c-red { border-color: transparent; color: #fff; }
+.btn.c-green  { background: var(--g-green);  box-shadow: 0 4px 12px rgba(5, 150, 105, .3); }
+.btn.c-orange { background: var(--g-orange); box-shadow: 0 4px 12px rgba(234, 88, 12, .3); }
+.btn.c-red    { background: var(--g-red);    box-shadow: 0 4px 12px rgba(225, 29, 72, .3); }
+.btn.c-violet { background: var(--g-violet); box-shadow: 0 4px 12px rgba(124, 58, 237, .3); }
+.btn.c-teal   { background: var(--g-teal);   box-shadow: 0 4px 12px rgba(13, 148, 136, .3); }
+.btn.c-wa     { background: var(--g-wa);     box-shadow: 0 4px 12px rgba(31, 168, 85, .3); }
+.btn.c-green:hover, .btn.c-orange:hover, .btn.c-red:hover, .btn.c-violet:hover, .btn.c-teal:hover, .btn.c-wa:hover { filter: brightness(1.08); }
+.btn.danger { background: #fff; }
+
+/* segmented switches & nav */
+.seg { background: #e6ebf3; }
+.seg button.on { background: var(--g-navy); color: #fff; box-shadow: 0 3px 10px rgba(18, 48, 94, .3); }
+.nav a.active { color: #fff; background: var(--g-red); box-shadow: 0 3px 10px rgba(225, 29, 72, .3); }
+:root .it-nav a.active { color: #fff; background: var(--g-navy); }
+
+/* form labels like the Aadhaar dashboard (FROM DATE, TO DATE …) */
+.field label { font-size: 11.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #3b4a63; }
+
+/* tables */
+th { background: #eaf0fa; color: #1e3a6e; }
+.wide th.stick { background: #eaf0fa; }
+tr.total-row td, .total-row td { background: #e3ecfa; color: #12305e; }
+.pill.ok { background: #d1fae5; color: #047857; }
+.pill.bad { background: #ffe4e6; color: #be123c; }
+.bar-fill { background: linear-gradient(90deg, #059669, #34d399); }
+.bar.blue .bar-fill { background: linear-gradient(90deg, #1d4ed8, #60a5fa); }
+
+/* hero banners */
+.hero { background: radial-gradient(circle at 92% 10%, rgba(245, 158, 11, .45), transparent 40%), linear-gradient(120deg, #12305e, #1d4f8f 50%, #be123c 130%); }
+
+@media (max-width: 640px) {
+  .card { --pad: 13px; }
+  .card > h3:first-child { font-size: 15px; padding: 10px var(--pad); }
+}
+@media print {
+  .card > h3:first-child, .stat, .tile { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

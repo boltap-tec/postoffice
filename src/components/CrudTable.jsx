@@ -72,7 +72,7 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
         {canEdit && <button className="btn primary" onClick={() => setEditing({ ...newRow })}>+ Add</button>}
         <input className="grow" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         {toolbar}
-        <button className="btn" onClick={doExport}>Export</button>
+        <button className="btn c-green" onClick={doExport}>Export</button>
         <span className="muted small" style={{ alignSelf: 'center' }}>{shown.length} rows</span>
       </div>
       {editing && <EditForm row={editing} columns={columns} derive={derive} onSave={save} onCancel={() => setEditing(null)} />}

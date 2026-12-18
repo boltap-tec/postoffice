@@ -12,6 +12,9 @@ import Offices from './pages/Offices'
 import AadharDashboard from './pages/AadharDashboard'
 import AadharReport from './pages/AadharReport'
 import PublicEntry from './pages/PublicEntry'
+const AreaCollect = lazy(() => import('./pages/AreaCollect'))
+const AreaDirectory = lazy(() => import('./pages/AreaCollect').then((m) => ({ default: m.AreaDirectory })))
+const AreaAdmin = lazy(() => import('./pages/AreaAdmin'))
 const MmuReport = lazy(() => import('./pages/MmuReport'))
 const OfficeMap = lazy(() => import('./pages/OfficeMap'))
 const StockHome = lazy(() => import('./pages/stock/StockHome'))
@@ -94,9 +97,12 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/d/:slug" element={<PublicEntry />} />
+        <Route path="/area/:slug" element={<Suspense fallback={<div className="center loading"><span className="spinner" />Loading…</div>}><AreaCollect /></Suspense>} />
+        <Route path="/area/:slug/directory" element={<Suspense fallback={<div className="center loading"><span className="spinner" />Loading…</div>}><AreaDirectory /></Suspense>} />
         <Route path="/" element={<Protected><Home /></Protected>} />
         <Route path="/aadhar" element={<Protected module="aadhar"><AadharDashboard /></Protected>} />
         <Route path="/aadhar/report" element={<Protected module="aadhar"><AadharReport /></Protected>} />
+        <Route path="/area" element={<Protected module="area"><AreaAdmin /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />

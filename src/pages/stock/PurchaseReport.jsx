@@ -62,7 +62,7 @@ function Inner({ divisionId }) {
         <div className="field" style={{ margin: 0 }}><label>Group by</label>
           <select value={f.group} onChange={set('group')}>{Object.entries(GROUPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <button className="btn primary">Submit</button>
-        {rows?.length > 0 && <button type="button" className="btn" onClick={exportXlsx}>Export</button>}
+        {rows?.length > 0 && <button type="button" className="btn c-green" onClick={exportXlsx}>Export</button>}
       </form>
       {rows && (
         <div className="card">

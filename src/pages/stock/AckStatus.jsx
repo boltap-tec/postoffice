@@ -89,7 +89,7 @@ function Inner({ divisionId }) {
         <div className="field" style={{ margin: 0 }}><label>Indents from</label><input type="date" value={from} max={to} onChange={(e) => e.target.value && setFrom(e.target.value)} /></div>
         <div className="field" style={{ margin: 0 }}><label>To</label><input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></div>
         <input className="grow" placeholder="Search office / S.O" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn" onClick={doExport}>Export</button>
+        <button className="btn c-green" onClick={doExport}>Export</button>
       </div>
       <div className="card">
         <div className="table-wrap" style={{ maxHeight: '68vh' }}>

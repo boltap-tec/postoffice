@@ -116,7 +116,7 @@ function DivisionUsers({ divisionId, onToast }) {
                     <td className="right nowrap">
                       {!self && (
                         <>
-                          <button className="btn sm" onClick={() => reset(u)}>Reset password</button>{' '}
+                          <button className="btn sm c-orange" onClick={() => reset(u)}>Reset password</button>{' '}
                           <button className="btn sm danger" onClick={() => remove(u)}>Remove</button>
                         </>
                       )}

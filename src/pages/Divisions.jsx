@@ -129,7 +129,7 @@ function AdminList({ admins, onChange, ok, fail, divisions }) {
               <td className="right nowrap">
                 {a.mobile !== SUPERADMIN_MOBILE && (
                   <>
-                    <button className="btn sm" onClick={() => reset(a)}>Reset password</button>{' '}
+                    <button className="btn sm c-orange" onClick={() => reset(a)}>Reset password</button>{' '}
                     <button className="btn sm danger" onClick={() => del(a)}>Remove</button>
                   </>
                 )}
