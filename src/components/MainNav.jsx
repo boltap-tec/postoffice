@@ -5,26 +5,20 @@ import Icon from './Icon'
 // One entry: { to, label, icon, end?, module?, hint? }. An entry with `items` is a drop-down group.
 const MENU = [
   { to: '/', label: 'Home', icon: 'home', end: true },
-  { key: 'offices', label: 'Offices', icon: 'office', tone: 'blue', items: [
-    { to: '/offices', label: 'Office Details', icon: 'office', hint: 'Codes, contacts and staff' },
-    { to: '/map', label: 'Map', icon: 'map', hint: 'Offices on the map, for visits' },
-    { to: '/area', label: 'Area Directory', icon: 'pin', module: 'area', hint: 'Areas and streets of each office' },
-  ] },
+  { to: '/offices', label: 'Office Details', icon: 'office' },
+  { to: '/map', label: 'Map', icon: 'map' },
   { key: 'aadhaar', label: 'Aadhaar', icon: 'id', tone: 'red', items: [
     { to: '/aadhar', label: 'Dashboard', icon: 'chart', end: true, module: 'aadhar', hint: 'Performance at a glance' },
     { to: '/aadhar/report', label: 'Report', icon: 'report', module: 'aadhar', hint: 'Office-wise figures' },
     { to: '/aadhar/upload', label: 'Daily Upload', icon: 'upload', module: 'aadhar', hint: 'New, MBU and other for a day' },
     { to: '/aadhar/targets', label: 'Targets', icon: 'tasks', module: 'aadhar', hint: 'Targets and achievement' },
   ] },
-  { key: 'stores', label: 'Stock & IT', icon: 'box', tone: 'orange', items: [
-    { to: '/stock', label: 'Stock Branch', icon: 'box', module: 'stock', hint: 'Purchases, indents and stock' },
-    { to: '/it', label: 'IT Asset Desk', icon: 'cpu', module: 'system_admin', hint: 'Systems, service and transfers' },
-  ] },
-  { key: 'reports', label: 'Reports', icon: 'report', tone: 'teal', items: [
-    { to: '/booking', label: 'Booking Analysis', icon: 'mail', module: 'booking', hint: 'Booking by office and product' },
-    { to: '/mmu', label: 'MMU Report', icon: 'truck', hint: 'Daily MMU, D+0 and delivery' },
-  ] },
+  { to: '/stock', label: 'Stock Branch', icon: 'box', module: 'stock' },
+  { to: '/it', label: 'IT Asset Desk', icon: 'cpu', module: 'system_admin' },
+  { to: '/area', label: 'Area Directory', icon: 'pin', module: 'area' },
   { to: '/ccc', label: 'Complaints & RTI', icon: 'alert', module: 'ccc' },
+  { to: '/booking', label: 'Booking Analysis', icon: 'mail', module: 'booking' },
+  { to: '/mmu', label: 'MMU Report', icon: 'truck' },
   { key: 'admin', label: 'Admin', icon: 'users', tone: 'violet', items: [
     { to: '/divisions', label: 'Divisions & Admins', icon: 'office', need: 'super', hint: 'Divisions and their admins' },
     { to: '/users', label: 'Users & Access', icon: 'key', need: 'users', hint: 'Logins and module rights' },
@@ -37,7 +31,7 @@ const isAt = (path, { to, end }) => path === to || (!end && path.startsWith(to +
 
 export default function MainNav({ isSuper, canManageUsers, canView }) {
   const { pathname } = useLocation()
-  const [open, setOpen] = useState(null) // { key, left }
+  const [open, setOpen] = useState(null) // { key, left, top }
   const navRef = useRef(null)
   const panelRef = useRef(null)
   const byKeyboard = useRef(false)
@@ -74,8 +68,8 @@ export default function MainNav({ isSuper, canManageUsers, canView }) {
     if (open?.key === key) { setOpen(null); return }
     byKeyboard.current = e.detail === 0
     const nav = navRef.current.getBoundingClientRect()
-    const left = e.currentTarget.getBoundingClientRect().left - nav.left
-    setOpen({ key, left: Math.max(8, Math.min(left, nav.width - PANEL_WIDTH - 8)) })
+    const btn = e.currentTarget.getBoundingClientRect()
+    setOpen({ key, top: btn.bottom - nav.top + 8, left: Math.max(8, Math.min(btn.left - nav.left, nav.width - PANEL_WIDTH - 8)) })
   }
 
   return (
@@ -100,7 +94,7 @@ export default function MainNav({ isSuper, canManageUsers, canView }) {
         })}
       </div>
       {group && (
-        <div key={group.key} className={`nav-panel ${group.tone}`} ref={panelRef} style={{ left: open.left, width: PANEL_WIDTH }}>
+        <div key={group.key} className={`nav-panel ${group.tone}`} ref={panelRef} style={{ left: open.left, top: open.top, width: PANEL_WIDTH }}>
           {group.items.filter(allowed).map((i) => (
             <NavLink key={i.to} to={i.to} end={i.end} onClick={() => setOpen(null)}>
               <span className="nav-ico"><Icon name={i.icon} size={18} /></span>
