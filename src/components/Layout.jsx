@@ -1,6 +1,9 @@
+import { useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Icon from './Icon'
+import Toast from './Toast'
+import ChangePassword from './ChangePassword'
 
 const NAV = [
   ['/', 'Home', 'home', true],
@@ -8,6 +11,7 @@ const NAV = [
   ['/map', 'Map', 'map'],
   ['/aadhar', 'Aadhaar Dashboard', 'chart', true, 'aadhar'],
   ['/aadhar/report', 'Aadhaar Report', 'report', false, 'aadhar'],
+  ['/aadhar/upload', 'Aadhaar Daily Upload', 'upload', false, 'aadhar'],
   ['/aadhar/targets', 'Aadhaar Targets', 'tasks', false, 'aadhar'],
   ['/stock', 'Stock Branch', 'box', false, 'stock'],
   ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
@@ -22,6 +26,8 @@ function initials(name) {
 
 export default function Layout({ children }) {
   const { profile, isSuper, signOut, canView, canManageUsers, roleLabel } = useAuth()
+  const [pwOpen, setPwOpen] = useState(false)
+  const [toast, setToast] = useState(null)
   const name = profile.full_name || profile.mobile
   const role = isSuper ? 'Superadmin' : `${roleLabel} · ${profile.divisions?.name || 'No division'}`
   const logout = () => { if (window.confirm('Log out of the portal?')) signOut() }
@@ -41,7 +47,8 @@ export default function Layout({ children }) {
             <span className="who-role">{role}</span>
           </div>
           <span className="avatar" title={`${name} · ${role}`}>{initials(profile.full_name || 'U')}</span>
-          <button className="btn ghost sm" onClick={logout} title="Logout"><Icon name="logout" size={16} />Logout</button>
+          <button className="btn ghost sm" onClick={() => setPwOpen(true)} title="Change my password" aria-label="Change my password"><Icon name="key" size={16} />Password</button>
+          <button className="btn ghost sm" onClick={logout} title="Logout" aria-label="Logout"><Icon name="logout" size={16} /><span className="hide-sm">Logout</span></button>
         </div>
       </header>
       <nav className="nav no-print">
@@ -52,6 +59,8 @@ export default function Layout({ children }) {
         {canManageUsers && <NavLink to="/users"><Icon name="users" size={17} />Users &amp; Access</NavLink>}
       </nav>
       <main className="main">{children}</main>
+      {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} onDone={() => { setPwOpen(false); setToast({ text: 'Your password is changed' }) }} />}
+      <Toast msg={toast} onClose={() => setToast(null)} />
     </div>
   )
 }

@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
-import { fetchAll, todayIST, fmtDate, downloadCSV, errMsg } from '../utils'
+import { fetchAll, todayIST, fmtDate, downloadCSV, copyText, divisionLink, errMsg } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import { Stat, RangePicker, GroupTable, rangeLabel, monthStart, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
 import Icon from '../components/Icon'
-import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct } from '../aadhar'
+import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText } from '../aadhar'
 
 export default function AadharReport() {
   const ctx = useActiveDivision()
@@ -52,6 +52,10 @@ export default function AadharReport() {
     .slice()
     .sort(sort === 'high' ? (a, b) => b.t.total - a.t.total || b.t.amount - a.t.amount
       : sort === 'low' ? (a, b) => a.t.total - b.t.total || a.t.amount - b.t.amount : () => 0)
+
+  // Stations since made inactive are left out: their offices need no reminder.
+  const notUpdated = inSub.filter((r) => r.active && r.days < days)
+  const reminder = division ? notUpdatedText({ rows: notUpdated, label: rangeLabel(from, to), where: `${division.name}${sub ? ` / ${sub}` : ''}`, link: divisionLink(division.slug), days }) : ''
 
   const exportSummary = () => downloadCSV(`aadhar_summary_${division?.slug}_${from}_to_${to}.csv`, summary.map((a) => ({
     'Sub Division': a.sub_division, Office_id: a.office_id, office_name: a.office_name, Station_ID: a.station_id,
@@ -107,7 +111,13 @@ export default function AadharReport() {
           <div className="card">
             <div className="row between wrap gap">
               <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="office" size={16} /></span>Office wise performance — {rangeLabel(from, to)}{sub ? ` · ${sub}` : ''}</h3>
-              <div className="row gap">
+              <div className="row wrap gap">
+                {notUpdated.length > 0 && (
+                  <>
+                    <button className="btn sm" onClick={async () => { if (await copyText(reminder)) setToast({ text: `${notUpdated.length} not-updated offices copied` }) }}>Copy not-updated list</button>
+                    <a className="btn sm c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">WhatsApp not-updated ({notUpdated.length})</a>
+                  </>
+                )}
                 <button className="btn sm c-green" onClick={exportSummary}>Export summary</button>
                 <button className="btn sm c-green" onClick={exportDaily}>Export day-wise</button>
               </div>

@@ -37,8 +37,10 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 ### Aadhaar Operator ID and Targets
 - The daily update form (public link and the admin Enter / Edit box) has an optional **Operator ID**. It shows in the dashboard (single day) and in the CSV exports. The public link remembers the last Operator ID used for each office on that phone.
 - Opening the public link always starts on **Find your office**; it no longer jumps into the last office used.
+- **Find your office** shows each office's last updated date: green when today's entry is in, red when it is not. Existing databases: run `supabase/aadhar-last-update.sql` once; without it only the last 7 days are checked.
 - **Aadhaar Targets** (menu): the division admin, Aadhaar module admins and users with **Edit** on Aadhaar set a target (transactions and/or ₹ amount) for a period, for one office, every office, a sub division or the whole division. Pick a **Target period** to see target vs achieved, balance, achievement %, and status (Achieved / On track / Behind / Not achieved); Export CSV. Users with **View** see the report only.
 - Setup: run `supabase/aadhar-targets.sql` once (after `schema.sql` and `module-access.sql`).
+- **Aadhaar Daily Upload** (menu): one day's **New**, **MBU** (with + without amount) and **Other** (biometric + demographic) per office, kits of the same office added together, for entering in the other website. **Change order** puts the offices in any order (needs **Edit**). Run `supabase/aadhar-upload-order.sql` once so the order is shared by the whole division; without it the order stays on the device where it was set.
 
 ### Area Directory (Area Data Collection)
 One common public link per division, `https://your-app.vercel.app/area/<division-link>`, no login. Staff pick **Sub Division → HO / SO / BO → their office** and add the areas, streets, villages and addressees (firms, schools, banks) it delivers to, with an optional Beat No. Nothing is published until it is approved.
@@ -127,6 +129,7 @@ npm run dev                  # http://localhost:5173
 `/api/admin-users` (creating admins) only runs on Vercel or with `npx vercel dev`.
 
 ## Security notes
+- Every logged-in user can change their own password with the **Password** button in the top bar (the current password is needed). If it is forgotten, an admin resets it from **Users & Access** / **Divisions & Admins**.
 - All rules are enforced in the database (Row Level Security): an admin can only read/change their own division; only the superadmin manages divisions and admins.
 - The public link can only list offices, submit Aadhaar figures and see updated/not-updated status — it cannot read the numbers or anything else.
 - Never put the secret (`sb_secret_…` / service_role) key in a `VITE_` variable, and never commit `.env.local`.

@@ -7,7 +7,7 @@ import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
 import { Stat, Bar, RangePicker, GroupTable, rangeLabel, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
-import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct } from '../aadhar'
+import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText } from '../aadhar'
 
 export { Stat, Bar }
 
@@ -146,7 +146,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
   const link = division ? divisionLink(division.slug) : ''
   const listText = filter === 'nil'
     ? `*Aadhaar nil performance - ${rangeLabel(from, to)}*\n${where}\n\n${nil.map((r, i) => `${i + 1}. ${r.office_name}${r.station_id ? ` (${r.station_id})` : ''} - ${r.sub_division}${r.days ? '' : ' (not updated)'}`).join('\n')}`
-    : `*Aadhaar not updated - ${rangeLabel(from, to)}*\n${where}\n\n${notUpdated.map((r, i) => `${i + 1}. ${r.office_name}${r.station_id ? ` (${r.station_id})` : ''} - ${r.sub_division}${single ? '' : ` - missed ${days - r.days} day(s)`}`).join('\n')}\n\nPlease update here: ${link}`
+    : notUpdatedText({ rows: notUpdated, label: rangeLabel(from, to), where, link, days })
   const listCount = filter === 'nil' ? nil.length : notUpdated.length
   const listName = filter === 'nil' ? 'nil performance' : 'not-updated'
 

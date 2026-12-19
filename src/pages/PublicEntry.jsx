@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
-import { fetchAll, todayIST, fmtDate, fmtTime, errMsg } from '../utils'
-import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees } from '../aadhar'
+import { fetchAll, todayIST, fmtDate, fmtTime, errMsg, copyText, divisionLink } from '../utils'
+import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, notUpdatedText } from '../aadhar'
 
 const EMPTY = { ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, ''])), entry_place: 'Office', camp_details: '', camp_address: '', operator_id: '' }
 
@@ -45,7 +45,43 @@ export default function PublicEntry() {
   )
 }
 
-function OfficePicker({ offices, onPick }) {
+// Latest entry per station: { [station id]: { date, at } }.
+// Databases without supabase/aadhar-last-update.sql fall back to checking the last 8 days
+// (the days an office can still enter); `all` says whether the full history was looked at.
+async function loadLastUpdates(divisionId) {
+  const map = {}
+  try {
+    const rows = await fetchAll(() => supabase.rpc('aadhar_last_updates', { p_division: divisionId }))
+    for (const r of rows) map[r.station_ref] = { date: r.last_date, at: r.updated_at }
+    return { map, all: true }
+  } catch {
+    const dates = Array.from({ length: 8 }, (_, i) => todayIST(-i))
+    const days = await Promise.all(dates.map((d) => fetchAll(() => supabase.rpc('aadhar_status', { p_division: divisionId, p_date: d }))))
+    days.forEach((rows, i) => rows.forEach((r) => { if (r.updated && !map[r.station_ref]) map[r.station_ref] = { date: dates[i], at: r.updated_at } }))
+    return { map, all: false }
+  }
+}
+
+function LastUpdate({ last, today, all }) {
+  if (last?.date === today) return <div className="oi-last"><span className="pill ok">✓ Updated today</span> <span>{fmtTime(last.at)}</span></div>
+  return (
+    <div className="oi-last">
+      <span className="pill bad">Not updated today</span>{' '}
+      <span>{last ? <>Last updated: <b>{fmtDate(last.date)}</b></> : all ? 'Never updated' : 'No update in the last 7 days'}</span>
+    </div>
+  )
+}
+
+function OfficePicker({ division, offices, onPick }) {
+  // Reloaded each time the list opens, so an office just saved turns green.
+  const [last, setLast] = useState(null)
+  useEffect(() => {
+    let live = true
+    loadLastUpdates(division.id).then((r) => { if (live) setLast(r) }).catch(() => {})
+    return () => { live = false }
+  }, [division.id])
+  const today = todayIST()
+
   // Keep the chosen sub division while moving from office to office.
   const [sub, setSubState] = useState(() => sessionStorage.getItem('po.pickSub') || '')
   const setSub = (v) => { setSubState(v); sessionStorage.setItem('po.pickSub', v) }
@@ -69,9 +105,10 @@ function OfficePicker({ offices, onPick }) {
       </div>
       <div className="office-list">
         {list.slice(0, 60).map((o) => (
-          <button key={o.id} className="office-item" onClick={() => onPick(o)}>
+          <button key={o.id} className={`office-item ${!last ? '' : last.map[o.id]?.date === today ? 'is-ok' : 'is-bad'}`} onClick={() => onPick(o)}>
             <div className="oi-name">{o.office_name}</div>
             <div className="oi-meta">{o.sub_division} · ID {o.office_id}{o.station_id ? ` · Station ${o.station_id}` : ''}</div>
+            {last && <LastUpdate last={last.map[o.id]} today={today} all={last.all} />}
           </button>
         ))}
         {list.length > 60 && <div className="muted small center-text">{list.length - 60} more — type to narrow down</div>}
@@ -152,7 +189,7 @@ function UpdateForm({ division, offices }) {
             <button className="btn sm" onClick={() => pickOffice(done.office)}>Edit</button>
           </div>
         )}
-        <OfficePicker offices={offices} onPick={pickOffice} />
+        <OfficePicker division={division} offices={offices} onPick={pickOffice} />
       </>
     )
   }
@@ -230,6 +267,7 @@ function StatusView({ division }) {
   const [rows, setRows] = useState(null)
   const [show, setShow] = useState('pending')
   const [sub, setSub] = useState('')
+  const [copied, setCopied] = useState(false)
 
   useEffect(() => {
     setRows(null)
@@ -242,6 +280,7 @@ function StatusView({ division }) {
   const up = inSub.filter((r) => r.updated)
   const pend = inSub.filter((r) => !r.updated)
   const list = show === 'pending' ? pend : up
+  const reminder = notUpdatedText({ rows: pend, label: fmtDate(date), where: `${division.name}${sub ? ` / ${sub}` : ''}`, link: divisionLink(division.slug) })
 
   return (
     <div className="card">
@@ -261,6 +300,12 @@ function StatusView({ division }) {
         </div>
       </div>
       <h3>{show === 'pending' ? 'Not updated' : 'Updated'} — {fmtDate(date)}</h3>
+      {show === 'pending' && pend.length > 0 && (
+        <div className="row gap wrap" style={{ marginBottom: 12 }}>
+          <a className="btn c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">Share list on WhatsApp</a>
+          <button className="btn" onClick={async () => { if (await copyText(reminder)) { setCopied(true); setTimeout(() => setCopied(false), 2000) } }}>{copied ? 'Copied' : 'Copy list'}</button>
+        </div>
+      )}
       <div className="office-list">
         {list.map((r) => (
           <div key={r.station_ref} className="office-item static-item">

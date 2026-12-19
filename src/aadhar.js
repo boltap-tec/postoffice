@@ -96,3 +96,57 @@ export function groupStats(rows, keyOf, days) {
   }
   return [...m].map(([k, list]) => statsOf(list, days, k)).sort((a, b) => String(a.key).localeCompare(String(b.key)))
 }
+
+// WhatsApp group message listing the offices that have not updated.
+// `days` is the length of the range; over several days each line also says how many were missed.
+export function notUpdatedText({ rows, label, where, link, days = 1 }) {
+  const lines = rows.map((r, i) => `${i + 1}. ${r.office_name}${r.station_id ? ` (${r.station_id})` : ''}${r.sub_division ? ` - ${r.sub_division}` : ''}${days > 1 ? ` - missed ${days - r.days} day(s)` : ''}`)
+  return `*Aadhaar not updated - ${label}*\n${where}\n\n${lines.join('\n')}\n\nPlease update here: ${link}`
+}
+
+// ---- Daily upload report (typed into the other Aadhaar website) ----
+
+// Mandatory biometric = free + paid; Other = everything that is neither new nor mandatory.
+export const UPLOAD_FIELDS = [
+  { key: 'new', label: 'New' },
+  { key: 'mbu', label: 'MBU' },
+  { key: 'other', label: 'Other' },
+]
+
+// One row per office for one day. An office with several kits (stations) gets their sum.
+// `kits` counts the kits included, `updated` how many of them have an entry that day.
+export function uploadRows(stations, entries) {
+  const entryOf = Object.fromEntries(entries.map((e) => [e.station_ref, e]))
+  const m = new Map()
+  for (const s of stations) {
+    const e = entryOf[s.id]
+    if (!s.active && !e) continue
+    if (!m.has(s.office_ref)) {
+      m.set(s.office_ref, { id: s.office_ref, sub_division: s.sub_division, office_id: s.office_id, office_name: s.office_name, stations: [], kits: 0, updated: 0, new: 0, mbu: 0, other: 0 })
+    }
+    const r = m.get(s.office_ref)
+    r.stations.push(s.station_id)
+    r.kits++
+    if (!e) continue
+    r.updated++
+    r.new += e.new_count
+    r.mbu += e.mbu_count + e.mbu_paid_count
+    r.other += e.total - e.new_count - e.mbu_count - e.mbu_paid_count
+  }
+  return [...m.values()]
+}
+
+// Sort rows by a saved list of ids; rows not in the list keep their own order, at the end.
+export function applyOrder(rows, ids) {
+  const pos = new Map((ids || []).map((id, i) => [id, i]))
+  const at = (r) => pos.get(r.id) ?? Infinity
+  return rows.slice().sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)))
+}
+
+// Move the item at `from` so that it ends up at index `to`.
+export function moveItem(list, from, to) {
+  const out = list.slice()
+  const [x] = out.splice(from, 1)
+  out.splice(Math.max(0, Math.min(to, out.length)), 0, x)
+  return out
+}

@@ -233,6 +233,13 @@ a.tile:hover .tile-go { color: var(--accent); transform: translateX(3px); }
 .office-list { display: flex; flex-direction: column; gap: 6px; max-height: 55vh; overflow: auto; }
 .office-item { text-align: left; background: #fafbfc; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; cursor: pointer; color: inherit; }
 .office-item:hover { border-color: var(--red); background: #fff4f6; }
+.office-item.is-ok { background: var(--ok-bg); border-color: #b5dfc2; border-left: 5px solid var(--ok); }
+.office-item.is-ok:hover { background: #d9f0e1; border-color: var(--ok); }
+.office-item.is-bad { background: var(--bad-bg); border-color: #f3c6c1; border-left: 5px solid var(--bad); }
+.office-item.is-bad:hover { background: #fbdcd9; border-color: var(--bad); }
+.office-item .pill.ok { background: var(--ok); color: #fff; }
+.office-item .pill.bad { background: var(--bad); color: #fff; }
+.oi-last { font-size: 13px; margin-top: 6px; }
 .static-item { cursor: default; }
 .oi-name { font-weight: 700; }
 .oi-meta { font-size: 13px; color: var(--muted); }
@@ -248,6 +255,7 @@ a.tile:hover .tile-go { color: var(--accent); transform: translateX(3px); }
 
 @media (max-width: 640px) {
   .who-text { display: none; }
+  .who { flex-wrap: nowrap; flex-shrink: 0; gap: 6px; }
   .brand-sub { display: none; }
   .nav a { padding: 8px 10px; }
   .hero { padding: 18px; }
@@ -487,3 +495,9 @@ tr.total-row td { background: #f3f5f8; border-top: 2px solid var(--line); font-w
   .map-actions .seg button { padding: 7px 9px; }
   .map-actions > .btn:not(.big) { padding: 8px 10px; }
 }
+
+/* Aadhaar daily upload */
+.upload-table td.count { font-size: 16px; font-weight: 700; }
+.order-cell { gap: 5px; }
+.order-cell .pos { width: 56px; min-height: 32px; padding: 4px 6px; text-align: center; }
+.order-cell .drag { cursor: grab; padding: 4px 6px; color: var(--muted); font-size: 18px; line-height: 1; }

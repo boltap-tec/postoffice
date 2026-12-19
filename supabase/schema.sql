@@ -431,6 +431,18 @@ language sql stable security definer set search_path = public as $$
   order by o.sub_division, o.office_name, s.station_id
 $$;
 
+-- Latest entry per station, for the office list on the public link.
+create or replace function public.aadhar_last_updates(p_division uuid)
+returns table (station_ref uuid, last_date date, updated_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select distinct on (e.station_ref) e.station_ref, e.entry_date, e.updated_at
+  from aadhar_entries e
+  join aadhar_stations s on s.id = e.station_ref
+  join offices o on o.id = s.office_ref
+  where s.division_id = p_division and s.active and o.active
+  order by e.station_ref, e.entry_date desc
+$$;
+
 -- Superadmin overview: one row per division for a date.
 create or replace function public.aadhar_summary(p_date date)
 returns table (division_id uuid, division_name text, slug text, total_offices bigint, updated bigint,
@@ -458,6 +470,7 @@ grant execute on function public.division_public(text)                          
 grant execute on function public.get_aadhar_entry(uuid, date)                          to anon, authenticated;
 grant execute on function public.submit_aadhar(uuid, date, int, int, int, int, int, text, text, text, text, text, text) to anon, authenticated;
 grant execute on function public.aadhar_status(uuid, date)                              to anon, authenticated;
+grant execute on function public.aadhar_last_updates(uuid) to anon, authenticated;
 grant execute on function public.aadhar_summary(date)                                   to authenticated;
 
 -- =====================================================================

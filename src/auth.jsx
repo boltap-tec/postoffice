@@ -50,6 +50,15 @@ export function AuthProvider({ children }) {
     if (error) throw new Error(/invalid/i.test(error.message) ? 'Wrong mobile number or password' : error.message)
   }
   const signOut = () => supabase.auth.signOut()
+  // The logged-in user changes their own password; the current one is checked by signing in with it.
+  const changePassword = async (current, next) => {
+    const { error: wrong } = await supabase.auth.signInWithPassword({ email: session.user.email, password: current })
+    if (wrong) throw new Error(/invalid/i.test(wrong.message) ? 'Current password is wrong' : wrong.message)
+    const { error } = await supabase.auth.updateUser({ password: next })
+    if (error) throw error
+    // Best effort: the password is already changed even if this fails.
+    await supabase.auth.signOut({ scope: 'others' }).catch(() => {})
+  }
 
   const isSuper = profile?.role === 'superadmin'
   // Division admin: full rights on every module of their own division.
@@ -65,7 +74,7 @@ export function AuthProvider({ children }) {
   return (
     <AuthCtx.Provider value={{
       session, profile, loading, isSuper, isDivAdmin, access, levelOf, canView, canEdit, canManageUsers, roleLabel,
-      signIn, signOut, reloadProfile: () => loadProfile(session),
+      signIn, signOut, changePassword, reloadProfile: () => loadProfile(session),
     }}>
       {children}
     </AuthCtx.Provider>
