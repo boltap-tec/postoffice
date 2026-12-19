@@ -17,6 +17,7 @@ const NAV = [
   ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
   ['/area', 'Area Directory', 'pin', false, 'area'],
   ['/ccc', 'Complaints & RTI', 'alert', false, 'ccc'],
+  ['/booking', 'Booking Analysis', 'mail', false, 'booking'],
   ['/mmu', 'MMU Report', 'truck'],
 ]
 

@@ -32,6 +32,8 @@ const PurchaseReport = lazy(() => import('./pages/stock/PurchaseReport'))
 const StockImport = lazy(() => import('./pages/stock/StockImport'))
 const CccComplaints = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Complaints })))
 const CccRti = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Rti })))
+const Booking = lazy(() => import('./pages/booking/Booking'))
+const BookingUpload = lazy(() => import('./pages/booking/BookingUpload'))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
 // IT Asset Desk (System Admin module)
@@ -137,6 +139,10 @@ export default function App() {
         <Route path="/ccc" element={<Navigate to="/ccc/complaints" replace />} />
         <Route path="/ccc/complaints" element={<Protected module="ccc"><CccComplaints /></Protected>} />
         <Route path="/ccc/rti" element={<Protected module="ccc"><CccRti /></Protected>} />
+        {[['', 'overview'], ['/products', 'products'], ['/offices', 'offices'], ['/nil', 'nil']].map(([p, view]) => (
+          <Route key={view} path={`/booking${p}`} element={<Protected module="booking"><Booking view={view} /></Protected>} />
+        ))}
+        <Route path="/booking/upload" element={<Protected module="booking" edit><BookingUpload /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />

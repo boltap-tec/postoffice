@@ -9,6 +9,8 @@ drop table if exists public.stock_purchases cascade;
 drop table if exists public.stock_account_codes cascade;
 drop table if exists public.stock_items cascade;
 drop table if exists public.stock_vendors cascade;
+drop table if exists public.booking_rows cascade;
+drop table if exists public.booking_uploads cascade;
 drop table if exists public.aadhar_upload_order cascade;
 drop table if exists public.aadhar_entries cascade;
 drop table if exists public.aadhar_stations cascade;

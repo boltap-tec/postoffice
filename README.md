@@ -50,6 +50,13 @@ One common public link per division, `https://your-app.vercel.app/area/<division
 - Public **PIN Code Directory** search: `/area/<division-link>/directory`.
 - Setup: run `supabase/area-directory.sql` once (after `schema.sql` and `module-access.sql`).
 
+### Booking Analysis
+Articles booked and revenue from the booking file (CSV / Excel, one row per office and product).
+- **Upload data** (needs **Edit**): the file has no date inside, so each file is saved with its **booking date** (one day, or a From / To period such as a month). The date is suggested from the file name and can be changed. The same day can never be counted twice; uploading the same dates again asks before replacing.
+- **Overview**, **Products**, **Offices**, **Nil & low booking**: choose a month, dates or the latest day, and a product or product group. Change compares the average per day with the month before, so a part month can be compared with a full month. Days not uploaded are listed on top.
+- A period file is one total, so it only counts when the chosen dates include all of it.
+- Setup: run `supabase/booking-analysis.sql` once (after `schema.sql` and `module-access.sql`).
+
 ### Map
 **Map** (menu and Home tile) shows every office of the division on a map, coloured by type (H.O, S.O, B.O, Sub Division, Division). Made for field visits:
 - **Near me** lists the closest offices with distance and follows your position; **Navigate** opens Google Maps turn-by-turn driving to the office.
