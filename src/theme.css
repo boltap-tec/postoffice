@@ -107,7 +107,7 @@ a.tile:hover { transform: translateY(-4px) scale(1.01); box-shadow: 0 14px 28px 
 /* segmented switches & nav */
 .seg { background: #e6ebf3; }
 .seg button.on, .seg a.on { background: var(--g-navy); color: #fff; box-shadow: 0 3px 10px rgba(18, 48, 94, .3); }
-.nav a.active { color: #fff; background: var(--g-red); box-shadow: 0 3px 10px rgba(225, 29, 72, .3); }
+.nav-btn.active { color: #fff; background: var(--g-red); box-shadow: 0 3px 10px rgba(225, 29, 72, .3); }
 :root .it-nav a.active { color: #fff; background: var(--g-navy); }
 
 /* form labels like the Aadhaar dashboard (FROM DATE, TO DATE …) */

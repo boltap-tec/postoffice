@@ -1,25 +1,10 @@
 import { useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth'
 import Icon from './Icon'
+import MainNav from './MainNav'
 import Toast from './Toast'
 import ChangePassword from './ChangePassword'
-
-const NAV = [
-  ['/', 'Home', 'home', true],
-  ['/offices', 'Office Details', 'office'],
-  ['/map', 'Map', 'map'],
-  ['/aadhar', 'Aadhaar Dashboard', 'chart', true, 'aadhar'],
-  ['/aadhar/report', 'Aadhaar Report', 'report', false, 'aadhar'],
-  ['/aadhar/upload', 'Aadhaar Daily Upload', 'upload', false, 'aadhar'],
-  ['/aadhar/targets', 'Aadhaar Targets', 'tasks', false, 'aadhar'],
-  ['/stock', 'Stock Branch', 'box', false, 'stock'],
-  ['/it', 'IT Asset Desk', 'cpu', false, 'system_admin'],
-  ['/area', 'Area Directory', 'pin', false, 'area'],
-  ['/ccc', 'Complaints & RTI', 'alert', false, 'ccc'],
-  ['/booking', 'Booking Analysis', 'mail', false, 'booking'],
-  ['/mmu', 'MMU Report', 'truck'],
-]
 
 function initials(name) {
   return (name || '?').trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
@@ -52,13 +37,7 @@ export default function Layout({ children }) {
           <button className="btn ghost sm" onClick={logout} title="Logout" aria-label="Logout"><Icon name="logout" size={16} /><span className="hide-sm">Logout</span></button>
         </div>
       </header>
-      <nav className="nav no-print">
-        {NAV.filter((n) => !n[4] || canView(n[4])).map(([to, label, icon, end]) => (
-          <NavLink key={to} to={to} end={end}><Icon name={icon} size={17} />{label}</NavLink>
-        ))}
-        {isSuper && <NavLink to="/divisions"><Icon name="users" size={17} />Divisions &amp; Admins</NavLink>}
-        {canManageUsers && <NavLink to="/users"><Icon name="users" size={17} />Users &amp; Access</NavLink>}
-      </nav>
+      <MainNav isSuper={isSuper} canManageUsers={canManageUsers} canView={canView} />
       <main className="main">{children}</main>
       {pwOpen && <ChangePassword onClose={() => setPwOpen(false)} onDone={() => { setPwOpen(false); setToast({ text: 'Your password is changed' }) }} />}
       <Toast msg={toast} onClose={() => setToast(null)} />
