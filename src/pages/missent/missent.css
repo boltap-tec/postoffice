@@ -12,3 +12,14 @@
 .missent-row-x { position: absolute; top: -4px; right: 10px; }
 .missent-same { margin: -4px 0 12px; max-width: 100%; white-space: normal; text-align: left; }
 .missent-more { margin-bottom: 14px; }
+.missent-no { display: flex; gap: 8px; }
+.missent-no input { flex: 1; min-width: 0; }
+.missent-scan { max-height: 94vh; overflow-y: auto; }
+.missent-cam { position: relative; margin: 12px 0; border-radius: 12px; overflow: hidden; background: #10182b; aspect-ratio: 4 / 3; }
+.missent-cam video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.missent-cam p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #fff; }
+.missent-aim { position: absolute; inset: 32% 6%; border: 3px solid #ffd966; border-radius: 10px; }
+.missent-scanned { margin-bottom: 12px; overflow-wrap: anywhere; }
+.missent-photo { position: relative; cursor: pointer; }
+.missent-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.missent-photo:focus-within { outline: 2px solid #1d4ed8; outline-offset: 2px; }

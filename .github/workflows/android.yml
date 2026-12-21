@@ -13,6 +13,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/cap-config.mjs'
+      - 'scripts/android-camera.mjs'
       - 'public/offline.html'
       - '.github/workflows/android.yml'
 
@@ -53,6 +54,7 @@ jobs:
           npm run build
           npm run cap:config
           npx cap add android
+          node scripts/android-camera.mjs
 
       # Same signing key every build, so a new APK installs over the old one.
       # Optional secret ANDROID_DEBUG_KEYSTORE = base64 of a debug.keystore

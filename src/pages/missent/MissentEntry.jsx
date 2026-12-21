@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, copyText } from '../../utils'
 import { REASONS, splitArticles, articleProblem, missentErr, missentLink, missentReminder } from '../../missent'
+import Icon from '../../components/Icon'
 import './missent.css'
+
+const ScanArticles = lazy(() => import('./ScanArticles'))
 
 const plural = (n) => `${n} article${n === 1 ? '' : 's'}`
 
@@ -169,7 +172,7 @@ function rowProblem(r, rows, saved) {
 }
 
 // One article with its own pincode, redirected office and reason.
-function ArticleRow({ row, index, above, near, problem, onChange, onPasteList, onRemove }) {
+function ArticleRow({ row, index, above, near, problem, onChange, onNumbers, onScan, onRemove }) {
   const id = (f) => `${f}-${row.key}`
   const no = cleanNo(row.no)
   // Point out a wrong number as soon as it looks complete, without waiting for Save.
@@ -180,13 +183,24 @@ function ArticleRow({ row, index, above, near, problem, onChange, onPasteList, o
       {onRemove && <button type="button" className="btn sm missent-row-x" aria-label={`Remove article ${index + 1}`} onClick={onRemove}>Remove</button>}
       <div className="field">
         <label htmlFor={id('no')}>Article number</label>
-        <input id={id('no')} value={row.no} placeholder="e.g. ET910267382IN" autoCapitalize="characters" autoComplete="off" spellCheck={false}
-          onChange={(e) => onChange({ no: e.target.value.toUpperCase() })}
-          onPaste={(e) => {
-            const list = splitArticles(e.clipboardData.getData('text'))
-            if (list.length > 1) { e.preventDefault(); onPasteList(list) }
-          }}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); document.getElementById(id('pin'))?.focus() } }} />
+        <div className="missent-no">
+          <input id={id('no')} value={row.no} placeholder="e.g. ET910267382IN" autoCapitalize="characters" autoComplete="off" spellCheck={false}
+            onChange={(e) => {
+              const v = e.target.value.toUpperCase()
+              // A handheld scanner types the next article right after this one: give it its own block.
+              const list = splitArticles(v)
+              if (list.length > 1 && list.every((a) => /^[A-Z]{2}\d{9}[A-Z]{2}$/.test(a))) onNumbers(list)
+              else onChange({ no: v })
+            }}
+            onPaste={(e) => {
+              const list = splitArticles(e.clipboardData.getData('text'))
+              if (list.length > 1) { e.preventDefault(); onNumbers(list) }
+            }}
+            // Handheld scanners press Enter after the number. Stay here, ready for the next scan.
+            onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />
+          <button type="button" className="btn primary" onClick={onScan}><Icon name="camera" size={18} />Scan</button>
+        </div>
+        {index === 0 && !row.no && <div className="muted small">Type the number, press <b>Scan</b> to use the phone camera, or tap in the box and use a barcode scanner.</div>}
         {early && !problem && <div className="bad-text small">Article number {early}</div>}
       </div>
       <div className="field">
@@ -217,6 +231,7 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
   const [day, setDay] = useState(undefined) // undefined = loading, null = not updated
   const [rows, setRows] = useState(() => [newRow()])
   const [checked, setChecked] = useState(false) // Save was pressed: show what each article still needs
+  const [scanFor, setScanFor] = useState(null) // key of the article whose Scan button was pressed
   const [name, setName] = useState(() => localStorage.getItem('po.name') || '')
   const [pin, setPin] = useState(() => localStorage.getItem(`po.pin.${division.slug}`) || '')
   const [busy, setBusy] = useState(false)
@@ -255,8 +270,26 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
     setChecked(false); setOk(''); setRows((l) => [...l, r])
     setTimeout(() => document.getElementById(`no-${r.key}`)?.focus(), 0)
   }
-  // A pasted list fills this article's number and adds one block for each of the others.
-  const pasteList = (key, list) => setRows((l) => l.flatMap((r) => (r.key === key ? [{ ...r, no: list[0] }, ...list.slice(1).map((no) => newRow(no))] : [r])))
+  // Several numbers in one box (pasted, or scanned one after another): the first stays, the others get their own blocks.
+  const putNumbers = (key, list) => {
+    const others = new Set(rows.filter((r) => r.key !== key).map((r) => cleanNo(r.no)))
+    const twice = list.find((a, i) => others.has(a) || list.indexOf(a) !== i)
+    const [first, ...rest] = [...new Set(list)].filter((a) => !others.has(a))
+    const extra = rest.map((no) => newRow(no))
+    setOk(''); setErr(twice ? `${twice} is already in the list` : '')
+    setRows((l) => l.flatMap((r) => (r.key === key ? [{ ...r, no: first || '' }, ...extra] : [r])))
+    if (extra.length) setTimeout(() => document.getElementById(`no-${extra.at(-1).key}`)?.focus(), 0)
+  }
+  // From the camera: into the article whose Scan was pressed, then any without a number, then a new block.
+  const addScanned = (no) => {
+    const fresh = newRow(no)
+    setOk('')
+    setRows((l) => {
+      if (l.some((r) => cleanNo(r.no) === no)) return l
+      const at = l.find((r) => r.key === scanFor && !r.no.trim()) || l.find((r) => !r.no.trim())
+      return at ? l.map((r) => (r === at ? { ...r, no } : r)) : [...l, fresh]
+    })
+  }
 
   const submit = async (e) => {
     e.preventDefault()
@@ -309,7 +342,7 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
 
         {rows.map((r, i) => (
           <ArticleRow key={r.key} row={r} index={i} above={rows[i - 1]} near={office.office_pincode} problem={checked ? problems[r.key] : ''}
-            onChange={(p) => change(r.key, p)} onPasteList={(list) => pasteList(r.key, list)}
+            onChange={(p) => change(r.key, p)} onNumbers={(list) => putNumbers(r.key, list)} onScan={() => setScanFor(r.key)}
             onRemove={rows.length > 1 ? () => setRows((l) => l.filter((x) => x.key !== r.key)) : null} />
         ))}
         <button type="button" className="btn block missent-more" disabled={busy} onClick={addRow}>+ Add another article</button>
@@ -319,6 +352,11 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
         <button className="btn primary block big-btn" disabled={busy || day === undefined}>{busy ? 'Saving…' : filled.length > 1 ? `Save ${filled.length} articles` : 'Save'}</button>
         {day && !typed && <button type="button" className="btn block" style={{ marginTop: 10 }} onClick={close}>Finish</button>}
       </form>
+      {scanFor !== null && (
+        <Suspense fallback={null}>
+          <ScanArticles taken={new Set([...saved, ...rows.map((r) => cleanNo(r.no))])} onScan={addScanned} onClose={() => setScanFor(null)} />
+        </Suspense>
+      )}
 
       {articles.length > 0 && (
         <div className="card">
