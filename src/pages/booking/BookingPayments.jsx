@@ -90,9 +90,9 @@ function Reports({ data, date, view, onView }) {
       return { ...base, blocks: [{ cols: ['Payment mode', '#Count', '#Amount', 'Counted as'], rows: usedModes.map((m) => [m.name, m.count, rs(m.amount), KIND[m.kind]]) }] }
     }
     const t = totalOf(list)
-    const line = (o) => [{ t: o.cash, tone: o.cash ? 'bad' : 'ok' }, o.qr, o.sbi, o.total, share(o), rs(o.cashAmt), rs(o.digitalAmt)]
-    return { ...base, foot: '% digital = (QR Scan + SBIPOS) out of (Cash + QR Scan + SBIPOS).', blocks: [{
-      cols: [byOffice ? 'Office' : 'Sub division', '#Cash', '#QR Scan', '#SBIPOS', '#Total', '#% digital', '#Cash ₹', '#Digital ₹'], empty: 'No office took cash',
+    const line = (o) => [{ t: o.cash, tone: o.cash ? 'bad' : 'ok' }, o.digital, o.total, share(o)]
+    return { ...base, foot: 'Digital = QR Scan + SBIPOS. % digital = Digital out of (Cash + Digital).', blocks: [{
+      cols: [byOffice ? 'Office' : 'Sub division', '#Cash', '#Digital', '#Total', '#% digital'], empty: 'No office took cash',
       rows: list.map((o) => [byOffice ? { t: o.name, sub: o.sub } : o.name, ...line(o)]),
       total: list.length > 1 ? ['Total', ...line(t).map((c) => c?.t ?? c)] : null,
     }] }
@@ -101,8 +101,8 @@ function Reports({ data, date, view, onView }) {
     ? usedModes.map((m) => ({ 'Payment mode': m.name, Count: m.count, Amount: m.amount, 'Counted as': KIND[m.kind] }))
     : (view === 'division' ? sheet : list).map((o) => ({
       ...(byOffice ? { 'Office ID': o.id, 'Office Name': o.name, 'Sub Division': o.sub } : { [view === 'sub' ? 'Sub Division' : 'Division Name']: o.name }),
-      'Cash (Cnt)': o.cash, 'QR Scan (Cnt)': o.qr, 'SBIPOS (Cnt)': o.sbi, 'Total Transaction': o.total, '% of Digital Transaction': pct(o) == null ? '' : share(o),
-      'Cash (Amt)': o.cashAmt, 'Digital (Amt)': o.digitalAmt,
+      'Cash (Cnt)': o.cash, ...(view === 'division' ? { 'QR Scan (Cnt)': o.qr, 'SBIPOS (Cnt)': o.sbi } : { 'Digital (Cnt)': o.digital }),
+      'Total Transaction': o.total, '% of Digital Transaction': pct(o) == null ? '' : share(o),
     })))
 
   return (
@@ -130,7 +130,7 @@ function Reports({ data, date, view, onView }) {
         </div>
         <p className="muted small">
           {view === 'modes' ? 'Modes marked "Not counted" are left out of the total and the digital share.'
-            : '% digital = (QR Scan + SBIPOS) out of (Cash + QR Scan + SBIPOS). SBIPOS adds up all the SBIPOS and SBIEPAY columns. Stamps, franking, contract and other modes are not counted.'}
+            : 'Digital = QR Scan + SBIPOS. % digital = Digital out of (Cash + Digital). SBIPOS adds up all the SBIPOS and SBIEPAY columns. Stamps, franking, contract and other modes are not counted.'}
           {view === 'office' && r.unused > 0 && ` ${r.unused} office${r.unused === 1 ? '' : 's'} with neither cash nor digital payments not listed.`}
         </p>
       </div>
@@ -160,13 +160,13 @@ function Sheet({ title, rows }) {
 function Lines({ rows, byOffice }) {
   const cells = (o) => (
     <>
-      <td className={`num ${o.cash ? 'bad-text' : ''}`}>{n(o.cash)}</td><td className="num">{n(o.qr)}</td><td className="num">{n(o.sbi)}</td><td className="num">{n(o.total)}</td>
-      <td className="num"><b>{share(o)}</b></td><td className="num">{fmtNum(o.cashAmt)}</td><td className="num">{fmtNum(o.digitalAmt)}</td>
+      <td className={`num ${o.cash ? 'bad-text' : ''}`}>{n(o.cash)}</td><td className="num">{n(o.digital)}</td><td className="num">{n(o.total)}</td>
+      <td className="num"><b>{share(o)}</b></td>
     </>
   )
   return (
     <table>
-      <thead><tr><th>#</th><th>{byOffice ? 'Office' : 'Sub division'}</th>{!byOffice && <th className="num">Offices taking cash</th>}<th className="num">Cash</th><th className="num">QR Scan</th><th className="num">SBIPOS</th><th className="num">Total</th><th className="num">% digital</th><th className="num">Cash ₹</th><th className="num">Digital ₹</th></tr></thead>
+      <thead><tr><th>#</th><th>{byOffice ? 'Office' : 'Sub division'}</th>{!byOffice && <th className="num">Offices taking cash</th>}<th className="num">Cash</th><th className="num">Digital</th><th className="num">Total</th><th className="num">% digital</th></tr></thead>
       <tbody>
         {rows.map((o, i) => (
           <tr key={o.id || o.name}>
@@ -174,7 +174,7 @@ function Lines({ rows, byOffice }) {
             {!byOffice && <td className="num">{o.cashOffices} / {o.offices}</td>}{cells(o)}
           </tr>
         ))}
-        {!rows.length && <tr><td colSpan={9} className="ok-text center-text">No office took cash.</td></tr>}
+        {!rows.length && <tr><td colSpan={byOffice ? 6 : 7} className="ok-text center-text">No office took cash.</td></tr>}
       </tbody>
       {rows.length > 1 && (
         <tfoot><tr className="total-row"><td /><td>Total</td>{!byOffice && <td className="num">{rows.reduce((a, o) => a + o.cashOffices, 0)} / {rows.reduce((a, o) => a + o.offices, 0)}</td>}{cells(totalOf(rows))}</tr></tfoot>
