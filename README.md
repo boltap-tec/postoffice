@@ -26,6 +26,12 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
   - *Import from Excel*: upload the existing stock workbook (Office_Details, Vendor, Item_Details, Account_Code_Details, Stock_Purchase, Stock_Sales sheets) to bring all old records in. Safe to repeat.
 - **System Admin**: shown as "Coming soon".
 
+### Missent & Redirection
+- **Setup, once:** run `supabase/missent.sql` in the Supabase SQL Editor (after `schema.sql` and `module-access.sql`), then as superadmin open **Admin > Pincode List** and upload the all-India pincode CSV. Only office types **PO** and **HO** are kept; the list is shared by all divisions.
+- Office staff open `/missent/<division-link>` (no login, same PIN as the Aadhaar link), pick their HO / SO and the date (today or up to 7 days back), and enter each article with its own pincode, office redirected to and reason (**Add another article** for more). An office with none presses **Mark Nil**, so it does not show as not updated.
+- Article numbers are checked (2 letters, 9 digits, 2 letters, and the postal check digit), so typing mistakes are refused.
+- **Missent** (menu): articles, received office wise, redirected office wise and not-updated lists for any dates, WhatsApp reminder and image, Excel export. Users with Edit can enter, correct or delete for any past date.
+
 ### Users & module access
 **Users & Access** (menu) is open to the superadmin, division admins and module admins.
 - **View**: can open the module and its reports, but not add, change or delete anything.

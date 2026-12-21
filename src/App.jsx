@@ -36,6 +36,9 @@ const CccRti = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Rt
 const Booking = lazy(() => import('./pages/booking/Booking'))
 const BookingUpload = lazy(() => import('./pages/booking/BookingUpload'))
 const BookingPayments = lazy(() => import('./pages/booking/BookingPayments'))
+const Missent = lazy(() => import('./pages/missent/Missent'))
+const MissentPublic = lazy(() => import('./pages/missent/MissentEntry'))
+const Pincodes = lazy(() => import('./pages/missent/Pincodes'))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
 // IT Asset Desk (System Admin module)
@@ -132,6 +135,7 @@ export default function App() {
         <Route path="/d/:slug" element={<PublicEntry />} />
         <Route path="/area/:slug" element={<Suspense fallback={<div className="center loading"><span className="spinner" />Loading…</div>}><AreaCollect /></Suspense>} />
         <Route path="/area/:slug/directory" element={<Suspense fallback={<div className="center loading"><span className="spinner" />Loading…</div>}><AreaDirectory /></Suspense>} />
+        <Route path="/missent/:slug" element={<Suspense fallback={<div className="center loading"><span className="spinner" />Loading…</div>}><MissentPublic /></Suspense>} />
         <Route path="/" element={<Protected><Home /></Protected>} />
         <Route path="/aadhar" element={<Protected module="aadhar"><AadharDashboard /></Protected>} />
         <Route path="/aadhar/report" element={<Protected module="aadhar"><AadharReport /></Protected>} />
@@ -147,6 +151,8 @@ export default function App() {
         ))}
         <Route path="/booking/payments" element={<Protected module="booking"><BookingPayments /></Protected>} />
         <Route path="/booking/upload" element={<Protected module="booking" edit><BookingUpload /></Protected>} />
+        <Route path="/missent" element={<Protected module="missent"><Missent /></Protected>} />
+        <Route path="/pincodes" element={<Protected superOnly><Pincodes /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
         <Route path="/offices" element={<Protected><Offices /></Protected>} />

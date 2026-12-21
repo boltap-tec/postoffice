@@ -1,0 +1,14 @@
+.missent-results { margin-top: 6px; max-height: 300px; overflow-y: auto; border: 1px solid #c9d3e0; border-radius: 10px; background: #fff; }
+.missent-results button { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-bottom: 1px solid #e6ebf2; background: none; font: inherit; color: inherit; cursor: pointer; }
+.missent-results button:last-child { border-bottom: 0; }
+.missent-results button:hover, .missent-results button:focus-visible, .missent-results button.first { background: #eef4ff; }
+.missent-chosen { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #9cc9ab; border-radius: 10px; background: #eefaf1; }
+.missent-saved { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; padding: 10px 0; border-top: 1px solid #e6ebf2; }
+.missent-saved > div { min-width: 0; overflow-wrap: anywhere; }
+.missent-modal { max-width: 520px; max-height: 92vh; overflow-y: auto; border-radius: 14px; }
+.missent-row { position: relative; margin: 0 0 14px; padding: 12px 12px 2px; border: 1px solid #c9d3e0; border-radius: 12px; min-width: 0; }
+.missent-row.bad { border-color: #d9756c; }
+.missent-row legend { padding: 0 6px; font-weight: 700; }
+.missent-row-x { position: absolute; top: -4px; right: 10px; }
+.missent-same { margin: -4px 0 12px; max-width: 100%; white-space: normal; text-align: left; }
+.missent-more { margin-bottom: 14px; }

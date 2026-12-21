@@ -19,10 +19,12 @@ const MENU = [
   { to: '/area', label: 'Area Directory', icon: 'pin', module: 'area' },
   { to: '/ccc', label: 'Complaints & RTI', icon: 'alert', module: 'ccc' },
   { to: '/booking', label: 'Booking Analysis', icon: 'mail', module: 'booking' },
+  { to: '/missent', label: 'Missent', icon: 'route', module: 'missent' },
   { to: '/mmu', label: 'MMU Report', icon: 'truck' },
   { key: 'admin', label: 'Admin', icon: 'users', tone: 'violet', items: [
     { to: '/divisions', label: 'Divisions & Admins', icon: 'office', need: 'super', hint: 'Divisions and their admins' },
     { to: '/users', label: 'Users & Access', icon: 'key', need: 'users', hint: 'Logins and module rights' },
+    { to: '/pincodes', label: 'Pincode List', icon: 'pin', need: 'super', hint: 'All-India PO and HO list' },
   ] },
 ]
 
