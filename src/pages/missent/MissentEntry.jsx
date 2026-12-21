@@ -4,6 +4,8 @@ import { supabase } from '../../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, copyText } from '../../utils'
 import { REASONS, splitArticles, articleProblem, missentErr, missentLink, missentReminder } from '../../missent'
 import Icon from '../../components/Icon'
+import PhotoField, { TakePhoto } from './PhotoField'
+import { savePhoto, removePhoto } from './photos'
 import './missent.css'
 
 const ScanArticles = lazy(() => import('./ScanArticles'))
@@ -154,8 +156,8 @@ function OfficeSearch({ id, near, value, onChange }) {
 }
 
 let nextKey = 1
-const newRow = (no = '') => ({ key: nextKey++, no, pin6: '', to: null, area: '', reason: REASONS[0], other: '' })
-const isBlank = (r) => !r.no.trim() && !r.pin6 && !r.to && !r.area.trim()
+const newRow = (no = '') => ({ key: nextKey++, no, pin6: '', to: null, area: '', reason: REASONS[0], other: '', photo: null })
+const isBlank = (r) => !r.no.trim() && !r.pin6 && !r.to && !r.area.trim() && !r.photo
 const cleanNo = (no) => no.toUpperCase().replace(/\s/g, '')
 
 // What is missing or wrong in one article ('' = ready to save).
@@ -220,6 +222,7 @@ function ArticleRow({ row, index, above, near, problem, onChange, onNumbers, onS
         </select>
       </div>
       {row.reason === 'Other' && <div className="field"><label htmlFor={id('other')}>Type the reason</label><input id={id('other')} value={row.other} onChange={(e) => onChange({ other: e.target.value })} maxLength={100} /></div>}
+      <PhotoField photo={row.photo} onChange={(photo) => onChange({ photo })} />
       {problem && <div className="error" role="alert">{problem}</div>}
     </fieldset>
   )
@@ -303,11 +306,40 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
         area: r.area, reason: r.reason === 'Other' ? r.other.trim() : r.reason,
       })),
     }), `${plural(filled.length)} saved`)
-    if (done) { setRows([newRow()]); setChecked(false) }
+    if (!done) return
+    setRows([newRow()]); setChecked(false)
+    await uploadPhotos(filled.filter((r) => r.photo))
+  }
+  // The articles are saved first, so a photo lost on a weak network never loses the entry.
+  const uploadPhotos = async (withPhoto) => {
+    if (!withPhoto.length) return
+    setBusy(true)
+    let failed = 0, why = ''
+    const { data } = await supabase.rpc('missent_get', { p_office: office.id, p_date: date })
+    for (const [i, r] of withPhoto.entries()) {
+      setOk(`Articles saved. Uploading photo ${i + 1} of ${withPhoto.length}…`)
+      try { await savePhoto(data.articles.find((a) => a.article_no === cleanNo(r.no)).id, r.photo, pin) } catch (e) { failed += 1; why = missentErr(e) }
+    }
+    await load()
+    setOk(failed ? 'Articles saved' : `${plural(filled.length)} saved with ${withPhoto.length} photo${withPhoto.length === 1 ? '' : 's'}`)
+    if (failed) setErr(`${failed} photo${failed === 1 ? ' was' : 's were'} not saved. Press "Add photo" on the article below to try again. (${why})`)
+    setBusy(false)
+  }
+  // Add or remove the photo of a saved article.
+  const photoJob = async (job, message) => {
+    setBusy(true); setErr(''); setOk('')
+    try { await job(); setOk(message) } catch (e) { setErr(missentErr(e)) }
+    await load()
+    setBusy(false)
   }
   const nil = () => run(supabase.rpc('missent_nil', { p_office: office.id, p_date: date, p_name: name || null, p_pin: pin || null }), 'Saved as Nil')
-  const remove = (a) => {
-    if (window.confirm(`Remove ${a.article_no}?`)) run(supabase.rpc('missent_remove', { p_id: a.id, p_pin: pin || null }), `${a.article_no} removed`)
+  const remove = async (a) => {
+    if (!window.confirm(`Remove ${a.article_no}?`)) return
+    if (a.photo) {
+      setBusy(true)
+      try { await removePhoto(a.id, pin) } catch (e) { setErr(missentErr(e)); setBusy(false); return }
+    }
+    run(supabase.rpc('missent_remove', { p_id: a.id, p_pin: pin || null }), `${a.article_no} removed`)
   }
   const typed = filled.length > 0
   const close = () => {
@@ -367,6 +399,11 @@ export function MissentForm({ division, office, onClose, admin, startDate }) {
                 <b>{a.article_no}</b>
                 <div className="small">→ {a.to_office} · {a.to_pincode}{a.area ? ` (${a.area})` : ''}</div>
                 <div className="small muted">{a.reason} · Pincode on article: {a.article_pincode || 'nil'}</div>
+                <div className="missent-photo-line">
+                  {a.photo
+                    ? <><span className="pill ok">✓ Photo</span> <button type="button" className="btn sm" disabled={busy} onClick={() => window.confirm(`Remove the photo of ${a.article_no}?`) && photoJob(() => removePhoto(a.id, pin), 'Photo removed')}>Remove photo</button></>
+                    : <TakePhoto label="Add photo" className="btn sm" disabled={busy} onPhoto={(b) => photoJob(() => savePhoto(a.id, b, pin), `Photo of ${a.article_no} saved`)} onError={setErr} />}
+                </div>
               </div>
               <button type="button" className="btn sm danger" disabled={busy} aria-label={`Remove ${a.article_no}`} onClick={() => remove(a)}>Remove</button>
             </div>

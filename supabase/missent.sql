@@ -78,6 +78,11 @@ create table if not exists public.missent_articles (
 );
 create index if not exists missent_articles_div_idx on public.missent_articles (division_id, entry_date);
 
+-- Optional photo of the article. The picture itself is in Storage (bucket "missent",
+-- file <date>/<division>/<article id>.jpg), not in the database.
+alter table public.missent_articles add column if not exists photo boolean not null default false;
+alter table public.missent_articles add column if not exists photo_until timestamptz;   -- the entry link may add / remove this photo until then
+
 -- Removing the last article makes the office "not updated" again, never a false Nil.
 create or replace function public.missent_day_cleanup() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -251,7 +256,7 @@ create or replace function public.missent_get(p_office uuid, p_date date) return
 language sql stable security definer set search_path = public as $$
   select json_build_object('submitted_by', d.submitted_by, 'updated_at', d.updated_at, 'articles', coalesce((
     select json_agg(json_build_object('id', a.id, 'article_no', a.article_no, 'article_pincode', a.article_pincode, 'to_office', a.to_office,
-             'to_pincode', a.to_pincode, 'area', a.area, 'reason', a.reason) order by a.created_at, a.article_no)
+             'to_pincode', a.to_pincode, 'area', a.area, 'reason', a.reason, 'photo', a.photo) order by a.created_at, a.article_no)
     from missent_articles a where a.day_id = d.id), '[]'::json))
   from missent_days d where d.office_ref = p_office and d.entry_date = p_date
 $$;
@@ -269,6 +274,67 @@ language sql stable security definer set search_path = public as $$
   order by o.sub_division, o.office_name, o.id
 $$;
 
+-- ---------- Photos of articles ----------------------------------------
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('missent', 'missent', false, 1048576, array['image/jpeg'])
+on conflict (id) do update set public = false, file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+create or replace function public.missent_photo_path(a public.missent_articles) returns text
+language sql immutable as $$ select to_char(a.entry_date, 'YYYY-MM-DD') || '/' || a.division_id || '/' || a.id || '.jpg' $$;
+
+-- Opens one article's photo for 10 minutes to the entry link (after the PIN and date checks) and returns its file name.
+create or replace function public.missent_photo_start(p_id uuid, p_pin text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare v missent_articles;
+begin
+  select * into v from missent_articles where id = p_id;
+  if not found then raise exception 'Article not found'; end if;
+  if not public.can_edit_module(v.division_id, 'missent') then perform missent_check(v.office_ref, v.entry_date, p_pin); end if;
+  update missent_articles set photo_until = now() + interval '10 minutes' where id = p_id;
+  return missent_photo_path(v);
+end $$;
+
+-- After adding or removing the file: notes whether the article has a photo.
+create or replace function public.missent_photo_done(p_id uuid) returns boolean
+language sql volatile security definer set search_path = public as $$
+  update missent_articles a set photo_until = null,
+    photo = exists (select 1 from storage.objects o where o.bucket_id = 'missent' and o.name = missent_photo_path(a))
+  where a.id = p_id returning a.photo
+$$;
+
+-- Who may do what with a photo file. Superadmin: everything, also files whose article was deleted.
+create or replace function public.missent_photo_can(p_name text, p_action text) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v missent_articles;
+begin
+  if public.is_superadmin() then return true; end if;
+  if p_name !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}/[0-9a-f-]{36}/[0-9a-f-]{36}[.]jpg$' then return false; end if;
+  select * into v from missent_articles where id = left(split_part(p_name, '/', 3), 36)::uuid;
+  if not found or missent_photo_path(v) <> p_name then return false; end if;
+  return coalesce(v.photo_until > now(), false)
+      or (case when p_action = 'view' then public.can_view_module(v.division_id, 'missent') else public.can_edit_module(v.division_id, 'missent') end);
+end $$;
+
+drop policy if exists missent_photo_read   on storage.objects;
+drop policy if exists missent_photo_insert on storage.objects;
+drop policy if exists missent_photo_delete on storage.objects;
+create policy missent_photo_read   on storage.objects for select to anon, authenticated using (bucket_id = 'missent' and public.missent_photo_can(name, 'view'));
+create policy missent_photo_insert on storage.objects for insert to anon, authenticated with check (bucket_id = 'missent' and public.missent_photo_can(name, 'edit'));
+create policy missent_photo_delete on storage.objects for delete to anon, authenticated using (bucket_id = 'missent' and public.missent_photo_can(name, 'edit'));
+
+-- Superadmin: after deleting photo files of a period, unmark the articles whose file is gone. p_division null = all divisions.
+create or replace function public.missent_photos_cleared(p_from date, p_to date, p_division uuid default null) returns int
+language plpgsql security definer set search_path = public as $$
+declare v_n int;
+begin
+  if not public.is_superadmin() then raise exception 'Only the superadmin can clear photos'; end if;
+  update missent_articles a set photo = false
+  where a.photo and a.entry_date between p_from and p_to and (p_division is null or a.division_id = p_division)
+    and not exists (select 1 from storage.objects o where o.bucket_id = 'missent' and o.name = missent_photo_path(a));
+  get diagnostics v_n = row_count;
+  return v_n;
+end $$;
+
 -- ---------- Access ---------------------------------------------------
 revoke all on public.pin_batches, public.pin_offices, public.missent_days, public.missent_articles from anon, authenticated;
 grant select on public.pin_batches, public.missent_days, public.missent_articles to authenticated;
@@ -277,6 +343,9 @@ grant all on public.pin_batches, public.pin_offices, public.missent_days, public
 revoke execute on function public.missent_check(uuid, date, text), public.missent_day_cleanup() from public, anon, authenticated;
 revoke execute on function public.pin_upload_start(text), public.pin_upload_rows(uuid, jsonb), public.pin_upload_finish(uuid, int) from public, anon;
 grant execute on function public.pin_upload_start(text), public.pin_upload_rows(uuid, jsonb), public.pin_upload_finish(uuid, int) to authenticated;
+revoke execute on function public.missent_photos_cleared(date, date, uuid) from public, anon;
+grant execute on function public.missent_photos_cleared(date, date, uuid) to authenticated;
+grant execute on function public.missent_photo_start(uuid, text), public.missent_photo_done(uuid), public.missent_photo_can(text, text) to anon, authenticated;
 grant execute on function public.pin_office_search(text, text), public.missent_add(uuid, date, jsonb, text, text), public.missent_nil(uuid, date, text, text),
   public.missent_remove(uuid, text), public.missent_get(uuid, date), public.missent_status(uuid, date) to anon, authenticated;
 

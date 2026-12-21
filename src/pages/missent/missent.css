@@ -23,3 +23,8 @@
 .missent-photo { position: relative; cursor: pointer; }
 .missent-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .missent-photo:focus-within { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.missent-thumb { width: 84px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #c9d3e0; }
+.missent-photo-line { margin-top: 6px; }
+.missent-full { overflow: auto; margin-bottom: 10px; }
+.missent-full img { display: block; width: 100%; border-radius: 8px; }
+.field label.missent-photo { margin: 0; font: inherit; font-weight: 700; color: inherit; letter-spacing: normal; text-transform: none; }

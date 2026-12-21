@@ -6,7 +6,8 @@ export const REASONS = ['Missent', 'Wrong pincode', 'Insufficient address', 'Add
 export const missentLink = (slug) => `${window.location.origin}/missent/${slug}`
 
 export const missentErr = (e) => (['PGRST205', 'PGRST202', '42P01'].includes(e?.code)
-  ? 'The Missent & Redirection tables are not in the database yet. Run supabase/missent.sql once in the Supabase SQL Editor, then refresh.' : errMsg(e))
+  ? 'The Missent & Redirection database is not up to date. Run supabase/missent.sql in the Supabase SQL Editor, then refresh.'
+  : /failed to fetch|load failed|networkerror/i.test(e?.message) ? 'No internet connection. Check the network and try again.' : errMsg(e))
 
 // ---- Article numbers (same check as article_no_ok in supabase/missent.sql) ----
 

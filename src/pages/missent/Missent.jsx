@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../supabase'
 import { useActiveDivision } from '../../hooks'
-import { useCanEdit } from '../../auth'
+import { useAuth, useCanEdit } from '../../auth'
 import { fetchAll, todayIST, fmtDate, copyText } from '../../utils'
 import { daysInRange, officeListBlock } from '../../aadhar'
 import { writeWorkbook } from '../../excel'
@@ -12,6 +12,9 @@ import ImageButton from '../../components/ImageButton'
 import Toast from '../../components/Toast'
 import MissentLinkCard from '../../components/MissentLinkCard'
 import { MissentForm } from './MissentEntry'
+import { PhotoView } from './PhotoField'
+import ClearPhotos from './ClearPhotos'
+import { removePhoto } from './photos'
 import './missent.css'
 
 const VIEWS = [['articles', 'Articles'], ['offices', 'Received office wise'], ['to', 'Redirected office wise'], ['pending', 'Not updated']]
@@ -20,6 +23,7 @@ export default function Missent() {
   const ctx = useActiveDivision()
   const { divisionId, division } = ctx
   const canEdit = useCanEdit()
+  const { isSuper } = useAuth()
   const [range, setRange] = useState({ from: todayIST(), to: todayIST() })
   const { from, to } = range
   const [sub, setSub] = useState('')
@@ -29,6 +33,7 @@ export default function Missent() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [entry, setEntry] = useState(null) // office being entered by a division user
+  const [photo, setPhoto] = useState(null) // article whose photo is open
   const [toast, setToast] = useState(null)
   const request = useRef(0)
 
@@ -94,6 +99,9 @@ export default function Missent() {
   })
   const remove = async (a) => {
     if (!window.confirm(`Delete article ${a.article_no} of ${byId[a.office_ref]?.office_name}?`)) return
+    if (a.photo) {
+      try { await removePhoto(a.id) } catch (e) { setToast({ type: 'err', text: missentErr(e) }); return }
+    }
     const { error: e } = await supabase.rpc('missent_remove', { p_id: a.id })
     setToast(e ? { type: 'err', text: missentErr(e) } : { text: 'Deleted' })
     load()
@@ -151,7 +159,7 @@ export default function Missent() {
             <div className="table-wrap tall" style={{ marginTop: 10 }}>
               {view === 'articles' && (
                 <table>
-                  <thead><tr><th>Sl</th><th>Date</th><th>Received office</th><th>Article No</th><th>Pincode on article</th><th>Redirected to</th><th>Reason</th><th>Entered by</th>{canEdit && <th />}</tr></thead>
+                  <thead><tr><th>Sl</th><th>Date</th><th>Received office</th><th>Article No</th><th>Pincode on article</th><th>Redirected to</th><th>Reason</th><th>Photo</th><th>Entered by</th>{canEdit && <th />}</tr></thead>
                   <tbody>
                     {articles.map((a, i) => (
                       <tr key={a.id}>
@@ -159,11 +167,11 @@ export default function Missent() {
                         <td><b>{byId[a.office_ref]?.office_name}</b><div className="small muted">{byId[a.office_ref]?.office_pincode}</div></td>
                         <td className="nowrap"><b>{a.article_no}</b></td><td>{a.article_pincode || 'nil'}</td>
                         <td>{a.to_office} · {a.to_pincode}{a.area && <div className="small muted">{a.area}</div>}</td>
-                        <td>{a.reason}</td><td className="small">{a.submitted_by}</td>
+                        <td>{a.reason}</td><td>{a.photo && <button className="btn sm" aria-label={`Photo of ${a.article_no}`} onClick={() => setPhoto(a)}>View</button>}</td><td className="small">{a.submitted_by}</td>
                         {canEdit && <td className="right"><button className="btn sm danger" aria-label={`Delete ${a.article_no}`} onClick={() => remove(a)}>Delete</button></td>}
                       </tr>
                     ))}
-                    {!articles.length && <tr><td colSpan={9} className="muted center-text">No articles.</td></tr>}
+                    {!articles.length && <tr><td colSpan={10} className="muted center-text">No articles.</td></tr>}
                   </tbody>
                 </table>
               )}
@@ -194,6 +202,7 @@ export default function Missent() {
             </div>
           </div>
           <MissentLinkCard division={division} onToast={setToast} />
+          {isSuper && <ClearPhotos key={division.id} division={division} onDone={load} />}
         </>
       )}
       {entry && division && (
@@ -203,6 +212,7 @@ export default function Missent() {
           </div>
         </div>
       )}
+      {photo && <PhotoView article={photo} office={byId[photo.office_ref]?.office_name} onClose={() => setPhoto(null)} />}
       <Toast msg={toast} onClose={() => setToast(null)} />
     </>
   )
