@@ -35,6 +35,7 @@ const CccComplaints = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ defaul
 const CccRti = lazy(() => import('./pages/ccc/Ccc').then((m) => ({ default: m.Rti })))
 const Booking = lazy(() => import('./pages/booking/Booking'))
 const BookingUpload = lazy(() => import('./pages/booking/BookingUpload'))
+const BookingPayments = lazy(() => import('./pages/booking/BookingPayments'))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
 // IT Asset Desk (System Admin module)
@@ -144,6 +145,7 @@ export default function App() {
         {[['', 'overview'], ['/products', 'products'], ['/offices', 'offices'], ['/nil', 'nil']].map(([p, view]) => (
           <Route key={view} path={`/booking${p}`} element={<Protected module="booking"><Booking view={view} /></Protected>} />
         ))}
+        <Route path="/booking/payments" element={<Protected module="booking"><BookingPayments /></Protected>} />
         <Route path="/booking/upload" element={<Protected module="booking" edit><BookingUpload /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />

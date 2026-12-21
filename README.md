@@ -56,6 +56,7 @@ Articles booked and revenue from the booking file (CSV / Excel, one row per offi
 - **Upload data** (needs **Edit**): the file has no date inside, so each file is saved with its **booking date** (one day, or a From / To period such as a month). The date is suggested from the file name and can be changed. The same day can never be counted twice; uploading the same dates again asks before replacing.
 - **Overview**, **Products**, **Offices**, **Nil & low booking**: choose a month, dates or the latest day, and a product or product group. Change compares the average per day with the month before, so a part month can be compared with a full month. Days not uploaded are listed on top.
 - A period file is one total, so it only counts when the chosen dates include all of it.
+- **Digital payments**: choose the date and the Booking Paymentwise Report (CSV / Excel) to compare cash with digital (QR Scan + SBIPOS / SBIEPAY) by division, sub division and office. The file is only read on the screen; nothing is saved in the database.
 - Setup: run `supabase/booking-analysis.sql` once (after `schema.sql` and `module-access.sql`).
 
 ### WhatsApp images

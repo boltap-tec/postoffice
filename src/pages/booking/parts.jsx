@@ -5,7 +5,7 @@ import { fetchAll, errMsg } from '../../utils'
 import Icon from '../../components/Icon'
 import './booking.css'
 
-const TABS = [['', 'Overview', 'chart'], ['products', 'Products', 'tag'], ['offices', 'Offices', 'office'], ['nil', 'Nil & low booking', 'alert'], ['upload', 'Upload data', 'upload', true]]
+const TABS = [['', 'Overview', 'chart'], ['products', 'Products', 'tag'], ['offices', 'Offices', 'office'], ['nil', 'Nil & low booking', 'alert'], ['payments', 'Digital payments', 'rupee'], ['upload', 'Upload data', 'upload', true]]
 
 export function BookingHead({ sub, chips = [] }) {
   const canEdit = useCanEdit()

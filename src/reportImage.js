@@ -4,6 +4,7 @@
 // block  = { stats: [[label, value, tone]] }
 //        | { title, cols: ['Office', '#Articles'], rows: [[cell, …] | { group: 'Heading' }], total: [cell, …], empty }   ('#' = number column)
 //        | { title, groups: [{ name, items: [text, …] }], empty }                                                         (names side by side)
+// A report with its own draw() returns its canvases itself.
 // cell   = text | number | { t: text, tone: 'ok' | 'bad' | 'warn', sub: 'small line below' }
 import { fmtDate, fmtTime, todayIST } from './utils'
 
@@ -238,7 +239,7 @@ export function drawReport({ title, sub, division, blocks, foot }) {
 }
 
 export async function reportFiles(report, name) {
-  const pages = drawReport(report)
+  const pages = report.draw ? report.draw() : drawReport(report)
   return Promise.all(pages.map(async (cv, i) => {
     const blob = await new Promise((res) => cv.toBlob(res, 'image/png'))
     if (!blob) throw new Error('The image could not be made on this device')
