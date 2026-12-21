@@ -4,6 +4,7 @@ import { useDivisions } from '../hooks'
 import { slugify, errMsg } from '../utils'
 import Toast from '../components/Toast'
 import { DivisionLinkCard } from './Home'
+import MissentLinkCard from '../components/MissentLinkCard'
 
 export default function Divisions() {
   const { divisions, reload } = useDivisions()
@@ -76,6 +77,7 @@ export default function Divisions() {
                 <AdminList admins={divAdmins} onChange={loadAdmins} ok={ok} fail={fail} />
                 <AddAdmin division={d} onDone={loadAdmins} ok={ok} fail={fail} />
                 <DivisionLinkCard division={d} onToast={setToast} />
+                <MissentLinkCard division={d} onToast={setToast} />
               </div>
             )}
           </div>

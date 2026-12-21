@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { copyText, divisionLink, errMsg } from '../utils'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
+import MissentLinkCard from '../components/MissentLinkCard'
 
 const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area', ccc: '/ccc', booking: '/booking', missent: '/missent' }
 const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'], ccc: ['alert', 'tone-rose'], booking: ['mail', 'tone-teal'], missent: ['route', 'tone-violet'] }
@@ -43,7 +44,7 @@ export function DivisionLinkCard({ division, onToast }) {
 
   return (
     <div className="card">
-      <h3><Icon name="link" size={18} />Office update link — {division.name}</h3>
+      <h3><Icon name="link" size={18} />Aadhaar update link — {division.name}</h3>
       <p className="muted small">Share this with all offices in the division. They pick their office and enter today's New / MBU / Other count. No login needed.</p>
       <div className="linkbox"><a href={link} target="_blank" rel="noreferrer">{link}</a></div>
       <div className="row wrap gap">
@@ -143,6 +144,7 @@ export default function Home() {
         )}
       </div>
       {!isSuper && profile.divisions && levelOf('aadhar') >= 3 && <DivisionLinkCard division={profile.divisions} onToast={setToast} />}
+      {!isSuper && profile.divisions && levelOf('missent') >= 3 && <MissentLinkCard division={profile.divisions} onToast={setToast} />}
       {isSuper && (
         <div className="card">
           <h3><Icon name="users" size={18} />Superadmin</h3>
