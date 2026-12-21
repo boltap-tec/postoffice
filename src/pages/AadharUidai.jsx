@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
 import { useCanEdit } from '../auth'
-import { fetchAll, fmtDate, fmtTime, downloadCSV, errMsg } from '../utils'
+import { fetchAll, todayIST, fmtDate, fmtTime, downloadCSV, errMsg } from '../utils'
 import { readRows } from '../excel'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
@@ -228,18 +228,33 @@ function OfficeTable({ rows, open, onOpen, total }) {
 }
 
 function UidaiUpload({ division, onSaved }) {
-  const [file, setFile] = useState(null) // { name, error } or { name, ...parsed }
+  const [file, setFile] = useState(null) // { name, error } or { name, rows, ...parsed }
   const [busy, setBusy] = useState(false)
   const input = useRef(null)
 
   const choose = async (f) => {
     if (!f) return
-    try { setFile({ name: f.name, ...parseUidai(await readRows(f), f.name, division.name) }) } catch (e) { setFile({ name: f.name, error: errMsg(e) }) }
+    try {
+      const rows = await readRows(f)
+      setFile({ name: f.name, rows, ...parseUidai(rows, f.name, division.name) })
+    } catch (e) { setFile({ name: f.name, error: errMsg(e) }) }
     if (input.current) input.current.value = ''
   }
+  // A file without dates: its counts belong to the date selected here.
+  const pickDate = (date) => setFile((f) => ({ name: f.name, rows: f.rows, ...parseUidai(f.rows, f.name, division.name, date > todayIST() ? '' : date) }))
   // One request, so either every count is saved or none.
   const save = async () => {
     setBusy(true)
+    // A selected date can be wrong, so ask before replacing the counts already saved for it.
+    if (file.undated) {
+      const { data: old, error: e } = await supabase.from('aadhar_uidai_counts').select('station_id')
+        .eq('division_id', division.id).eq('count_date', file.date).limit(1)
+      if (e || (old.length && !window.confirm(`UIDAI counts of ${fmtDate(file.date)} are already saved. Replace them with this file?`))) {
+        setBusy(false)
+        if (e) setFile({ ...file, saveError: uidaiErr(e) })
+        return
+      }
+    }
     const { error } = await supabase.from('aadhar_uidai_counts')
       .upsert(file.counts.map((c) => ({ ...c, division_id: division.id, file_name: file.name })), { onConflict: 'division_id,station_id,count_date' })
     setBusy(false)
@@ -250,18 +265,24 @@ function UidaiUpload({ division, onSaved }) {
   return (
     <div className="card">
       <h3><Icon name="upload" size={18} />Upload UIDAI data</h3>
-      <p className="muted small">Choose the <b>Kit Date-wise Report</b> (Excel or CSV) downloaded from the UIDAI dashboard. Dates uploaded before are replaced with the new counts.</p>
+      <p className="muted small">Choose the kit report (Excel or CSV) downloaded from the UIDAI dashboard. In the <b>Kit Date-wise</b> report the dates are read from the file. If the file has <b>no dates</b>, only one total per kit, select the day it is for. Dates uploaded before are replaced with the new counts.</p>
       <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Choose the UIDAI report" disabled={busy} onChange={(e) => choose(e.target.files[0])} />
       {file && (
         <div className="subcard">
           <b className="booking-file">{file.name}</b>
           {file.error ? <div className="bad-text small">{file.error}</div> : (
             <>
-              <div className="ok-text small">{rangeLabel(file.from, file.to)} · {n(file.kits)} kits · total {n(file.total)}</div>
+              {file.undated && (
+                <div className="field" style={{ margin: '8px 0' }}>
+                  <label htmlFor="uidai-date">No dates in this file. Select the date of these counts</label>
+                  <input id="uidai-date" type="date" value={file.date} max={todayIST()} disabled={busy} style={{ maxWidth: 200 }} onChange={(e) => pickDate(e.target.value)} />
+                </div>
+              )}
+              <div className={`small ${file.counts.length ? 'ok-text' : 'muted'}`}>{file.counts.length ? `${rangeLabel(file.from, file.to)}${file.undated ? '' : ' (from the file)'} · ` : ''}{n(file.kits)} kits · total {n(file.total)}</div>
               {file.skipped.length > 0 && <div className="warn-text small">{file.skipped.map(fmtDate).join(', ')}: 0 for every kit, so UIDAI has not published it yet. Not saved.</div>}
               {file.saveError && <div className="bad-text small">{file.saveError}</div>}
               <div className="row gap" style={{ marginTop: 8 }}>
-                <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save and compare'}</button>
+                <button className="btn primary" disabled={busy || !file.counts.length} onClick={save}>{busy ? 'Saving…' : 'Save and compare'}</button>
                 <button className="btn" disabled={busy} onClick={() => setFile(null)}>Cancel</button>
               </div>
             </>
