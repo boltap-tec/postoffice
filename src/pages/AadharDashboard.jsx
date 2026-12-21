@@ -6,8 +6,9 @@ import { fetchAll, todayIST, fmtDate, fmtTime, copyText, downloadCSV, errMsg, di
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
+import ImageButton from '../components/ImageButton'
 import { Stat, Bar, RangePicker, GroupTable, rangeLabel, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
-import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText } from '../aadhar'
+import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText, officeListBlock, officeFiguresBlock } from '../aadhar'
 
 export { Stat, Bar }
 
@@ -56,7 +57,7 @@ function Overview({ from, to, divisions, onPick, onErr }) {
   return (
     <>
       <Summary all={all} days={days} />
-      <GroupTable title={`All divisions — ${rangeLabel(from, to)}`} label="Division" groups={groups} days={days}
+      <GroupTable title={`All divisions — ${rangeLabel(from, to)}`} label="Division" groups={groups} days={days} where="All divisions"
         onPick={onPick} exportName={`aadhar_divisions_${from}_to_${to}.csv`} hint="Click a division to see its sub divisions and offices." />
     </>
   )
@@ -150,6 +151,15 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
   const listCount = filter === 'nil' ? nil.length : notUpdated.length
   const listName = filter === 'nil' ? 'nil performance' : 'not-updated'
 
+  const filterName = FILTERS.find(([k]) => k === filter)[1]
+  const image = () => ({
+    title: filter === 'pending' ? 'Aadhaar: Not Updated' : filter === 'nil' ? 'Aadhaar: Nil Performance' : 'Aadhaar: Office Wise', division: where, sub: [rangeLabel(from, to), q.trim() && `Search: ${q.trim()}`],
+    blocks: [
+      { stats: [['Offices', all.offices], [single ? 'Updated' : 'Updated all days', all.full, 'ok'], [single ? 'Not updated' : 'Missed a day', all.missed, 'bad'], ['Nil performance', all.nil, 'warn']] },
+      filter === 'pending' || filter === 'nil' ? officeListBlock(filterName, shown, filter === 'pending' ? days : 1) : officeFiguresBlock(`Office wise: ${filterName}`, shown, days),
+    ],
+  })
+
   const status = (r) => single
     ? (r.days ? (r.t.total ? <span className="pill ok">Updated</span> : <span className="pill warn">Nil</span>) : <span className="pill bad">Pending</span>)
     : <span className={`pill ${r.days >= days ? 'ok' : 'bad'}`}>{r.days}/{days} days</span>
@@ -158,7 +168,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
     <>
       <Summary all={all} days={days} filter={filter} setFilter={setFilter} camps={camps} />
 
-      <GroupTable title={`Sub division wise performance — ${rangeLabel(from, to)}`} label="Sub Division" groups={subGroups} days={days}
+      <GroupTable title={`Sub division wise performance — ${rangeLabel(from, to)}`} label="Sub Division" groups={subGroups} days={days} where={division?.name}
         selected={sub} onPick={(s) => setSub(sub === s ? '' : s)} exportName={`aadhar_subdivisions_${division?.slug}_${from}_to_${to}.csv`}
         hint="Click a sub division to filter the office list." />
 
@@ -171,9 +181,10 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
             {(filter === 'pending' || filter === 'nil') && listCount > 0 && (
               <>
                 <button className="btn sm" onClick={async () => { await copyText(listText); onToast({ text: `${listCount} ${listName} offices copied` }) }}>Copy {listName} list</button>
-                <a className="btn sm c-wa" href={`https://wa.me/?text=${encodeURIComponent(listText)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+                <a className="btn sm c-wa" href={`https://wa.me/?text=${encodeURIComponent(listText)}`} target="_blank" rel="noreferrer">WhatsApp text</a>
               </>
             )}
+            <ImageButton build={image} file={`aadhar_${filter}_${division?.slug}_${from}_to_${to}`} disabled={!shown.length} />
             <button className="btn sm c-green" onClick={() => downloadCSV(`aadhar_offices_${division?.slug}_${from}_to_${to}.csv`, shown.map((r) => ({
               From: from, To: to, 'Sub Division': r.sub_division, Office_id: r.office_id, office_name: r.office_name, Station_ID: r.station_id,
               'Days updated': r.days, 'Days missed': days - r.days, 'Update %': pct(r.days, days), 'Nil performance': r.t.total ? 'No' : 'Yes',

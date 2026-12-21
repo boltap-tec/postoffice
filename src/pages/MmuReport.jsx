@@ -6,6 +6,7 @@ import { fetchAll, todayIST, errMsg } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import { INPUTS, guessInput, readTable, masterFromOffices, buildReport } from '../mmu/report'
+import { canShareFiles, shareFiles, inApp } from '../share'
 import { drawPoster, canvasBlob, xlsxBlob, saveBlob } from '../mmu/render'
 
 // MMU Daily Report. Report-only: the day's files are read in the browser and the
@@ -181,7 +182,8 @@ function Results({ report, view, setView, onToast }) {
   })
   const share = (o) => run(async () => {
     const file = new File([await pngBlob(o)], `${o.name}.png`, { type: 'image/png' })
-    if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: o.name })
+    if (canShareFiles([file])) await shareFiles([file], o.name)
+    else if (inApp()) throw new Error('This version of the app cannot send images. Install the latest PO Portal APK, or open the website in Chrome.')
     else { saveBlob(file, file.name); onToast({ text: 'Sharing not supported here — image downloaded instead' }) }
   })
 

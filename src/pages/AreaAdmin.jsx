@@ -7,6 +7,7 @@ import { fetchAll, fmtTime, copyText, downloadCSV, errMsg } from '../utils'
 import { CATS, KINDS, shortSub, fmtPin, fmtMobile, awOffice, tidyName, areaLink } from '../area'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
+import ImageButton from '../components/ImageButton'
 import Icon from '../components/Icon'
 
 // Area Directory (module 'area'): approve what offices send from the public link, keep the directory, set the contact person.
@@ -351,10 +352,15 @@ function Coverage({ offices, division, ok }) {
           <button className={show === 'all' ? 'on' : ''} onClick={() => setShow('all')}>All</button>
         </div>
         <span className="grow" />
+        <ImageButton className="btn c-wa" file={`area_${show}_${division.slug}`} disabled={!list.length} build={() => ({
+          title: { none: 'Offices with No Areas Listed', low: 'Offices with Under 5 Areas', all: 'Area Data Collection' }[show], division: division.name, sub: ['Area Directory', sub && shortSub(sub)],
+          blocks: [{ title: `Offices (${list.length})`, cols: ['#', 'Office', 'PIN', 'Sub division', '#Listed', '#Awaiting'],
+            rows: list.map((o, i) => [i + 1, o.office_name, fmtPin(o.office_pincode), shortSub(o.sub_division), { t: Number(o.approved), tone: Number(o.approved) ? '' : 'bad' }, Number(o.pending) || '']) }],
+        })} />
         {show !== 'all' && list.length > 0 && (
           <>
             <button className="btn" onClick={async () => { await copyText(reminder); ok('Reminder copied') }}>Copy reminder</button>
-            <a className="btn c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">WhatsApp</a>
+            <a className="btn c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">WhatsApp text</a>
           </>
         )}
       </div>

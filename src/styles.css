@@ -513,3 +513,12 @@ tr.total-row td { background: #f3f5f8; border-top: 2px solid var(--line); font-w
 .order-cell { gap: 5px; }
 .order-cell .pos { width: 56px; min-height: 32px; padding: 4px 6px; text-align: center; }
 .order-cell .drag { cursor: grab; padding: 4px 6px; color: var(--muted); font-size: 18px; line-height: 1; }
+
+/* report image preview */
+.image-modal { max-width: 640px; max-height: 92vh; display: flex; flex-direction: column; }
+.image-actions { margin-top: 12px; }
+.image-pages { overflow: auto; margin-top: 12px; background: var(--bg); border-radius: 10px; padding: 10px; }
+.image-pages figure { margin: 0 0 12px; }
+.image-pages figure .btn { margin-bottom: 6px; }
+.image-pages img { display: block; width: 100%; border: 1px solid var(--line); }
+.row-link { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }

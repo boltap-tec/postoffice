@@ -1,8 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
 import { supabase } from '../supabase'
-import { fetchAll, errMsg } from '../utils'
+import { fetchAll, fmtDate, todayIST, errMsg } from '../utils'
 import { writeWorkbook } from '../excel'
 import Toast from './Toast'
+import ImageButton from './ImageButton'
 import { useCanEdit } from '../auth'
 
 /*
@@ -10,10 +11,11 @@ import { useCanEdit } from '../auth'
   columns: [{ key, label, type: 'text'|'number'|'date'|'select'|'combo'|'textarea', options: [{value,label}],
               suggest: [text] (combo: a list to pick from, any other text allowed too),
               required, hideInTable, hideInForm, render(row), cellText(row), help }]
+  image: { title, division } adds a WhatsApp image of the rows shown; a column with noImage is left out of it.
   rowActions(row, reload): extra buttons shown before Edit / Delete (edit users only).
 */
 export default function CrudTable({ table, divisionId, columns, order = [], searchKeys = [], derive, newRow = {},
-  exportName, filterRow, footer, toolbar, onChanged, rowActions, emptyText = 'Nothing here yet.' }) {
+  exportName, filterRow, footer, toolbar, onChanged, rowActions, image, emptyText = 'Nothing here yet.' }) {
   const canEdit = useCanEdit()
   const [rows, setRows] = useState(null)
   const [q, setQ] = useState('')
@@ -68,6 +70,14 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
     rows: [columns.map((c) => c.label), ...shown.map((r) => columns.map((c) => text(c, r)))],
   }]).catch(fail)
 
+  const imageCols = tableCols.filter((c) => !c.noImage)
+  const tone = (v) => ({ Working: 'ok', Completed: 'ok', Resolved: 'ok', 'Not Working': 'bad', Pending: 'warn', Open: 'warn', 'Not Completed': 'warn' }[v])
+  const buildImage = () => ({
+    title: image.title, division: image.division, sub: [`As on ${fmtDate(todayIST())}`, q.trim() && `Search: ${q.trim()}`],
+    blocks: [{ title: `${image.title} (${shown.length})`, cols: imageCols.map((c) => `${c.type === 'number' ? '#' : ''}${c.label}`),
+      rows: shown.map((r) => imageCols.map((c) => { const v = text(c, r); return { t: v, tone: tone(v) } })) }],
+  })
+
   return (
     <div className="card">
       <div className="row wrap gap">
@@ -75,6 +85,7 @@ export default function CrudTable({ table, divisionId, columns, order = [], sear
         <input className="grow" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         {toolbar}
         <button className="btn c-green" onClick={doExport}>Export</button>
+        {image && <ImageButton className="btn c-wa" build={buildImage} file={exportName || table} disabled={!shown.length} />}
         <span className="muted small" style={{ alignSelf: 'center' }}>{shown.length} rows</span>
       </div>
       {editing && <EditForm row={editing} columns={columns} derive={derive} onSave={save} onCancel={() => setEditing(null)} />}

@@ -6,8 +6,9 @@ import { useLookups } from './lookups'
 import { fetchAll, fmtDate, fmtNum, todayIST, finYearStart, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
+import ImageButton from '../../components/ImageButton'
 
-function Inner({ divisionId }) {
+function Inner({ divisionId, division }) {
   const canEdit = useCanEdit()
   const lk = useLookups(divisionId, ['items', 'offices'])
   const [show, setShow] = useState('pending')
@@ -71,6 +72,17 @@ function Inner({ divisionId }) {
       })],
   }]).catch(fail)
 
+  const image = () => ({
+    title: { pending: 'Acknowledgement Not Received', received: 'Acknowledgement Received', all: 'Acknowledgement Status' }[show], division: division?.name,
+    sub: [`Stock indents ${fmtDate(from)} to ${fmtDate(to)}`, q.trim() && `Search: ${q.trim()}`],
+    blocks: [{ title: `Indents (${groups.length})`, cols: ['Office', 'Date', '#Indent No', 'Items', 'Status'],
+      rows: groups.map((g) => {
+        const o = offices[g.office_ref] || {}
+        return [{ t: o.office_name, sub: o.sub_office_name }, fmtDate(g.indent_date), String(g.indent_no), g.lines.map((l) => `${items[l.item_ref]?.name} – ${fmtNum(l.qty, 0)}`).join(', '),
+          g.lines.some((l) => !l.ack_received) ? { t: 'Not received', tone: 'bad' } : { t: 'Received', sub: fmtDate(g.lines[0].ack_date), tone: 'ok' }]
+      }) }],
+  })
+
   if (!lk.loaded) return <p className="muted">Loading…</p>
   const pendingOffices = Object.keys(pendingPerOffice).length
 
@@ -90,6 +102,7 @@ function Inner({ divisionId }) {
         <div className="field" style={{ margin: 0 }}><label>To</label><input type="date" value={to} min={from} onChange={(e) => e.target.value && setTo(e.target.value)} /></div>
         <input className="grow" placeholder="Search office / S.O" value={q} onChange={(e) => setQ(e.target.value)} />
         <button className="btn c-green" onClick={doExport}>Export</button>
+        <ImageButton className="btn c-wa" build={image} file={`acknowledgement_${show}_${from}_to_${to}`} disabled={!groups.length} />
       </div>
       <div className="card">
         <div className="table-wrap" style={{ maxHeight: '68vh' }}>
@@ -141,5 +154,5 @@ function MarkModal({ group, office, onClose, onSave }) {
 }
 
 export default function AckStatus() {
-  return <StockShell title="Acknowledgement Status">{(divisionId) => <Inner divisionId={divisionId} />}</StockShell>
+  return <StockShell title="Acknowledgement Status">{(divisionId, division) => <Inner divisionId={divisionId} division={division} />}</StockShell>
 }

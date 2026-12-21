@@ -8,6 +8,7 @@ import CrudTable from '../../components/CrudTable'
 import Toast from '../../components/Toast'
 import { fetchAll, fmtDate, todayIST, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
+import ImageButton from '../../components/ImageButton'
 
 // Complaints & RTI registers. Due date = receipt + 29 days (30 days counting the day of receipt).
 const DUE_DAYS = 29
@@ -231,6 +232,16 @@ function Monthly({ kind, divisionId, division }) {
       ...s.received.map((r) => [fmtDate(r.receipt_date), r[k.who], r[k.groupKey], r.forwarded_to, fmtDate(r.due_date), fmtDate(closed(r))])],
   }]).catch((e) => setToast({ type: 'err', text: errMsg(e) }))
 
+  // Figures only: names of complainants and RTI applicants are kept out of the image.
+  const image = () => ({
+    title: `${k.title} Monthly Report`, division: division?.name, sub: monthName,
+    blocks: [
+      { stats: [['Opening pending', s.opening.length], ['Received', s.received.length], [k.closedLabel, s.disposed.length, 'ok'], ['Closing pending', s.closing.length, 'warn'], ['Beyond due date', s.overdue.length, 'bad']] },
+      { title: `${k.groupLabel} wise`, empty: 'Nothing for this month', cols: [k.groupLabel, '#Opening pending', '#Received', `#${k.closedLabel}`, '#Closing pending'],
+        rows: s.groups.map(([g, c]) => [g, c.opening, c.received, c.disposed, c.closing]), total: s.groups.length ? ['Total', s.opening.length, s.received.length, s.disposed.length, s.closing.length] : null },
+    ],
+  })
+
   return (
     <div className="card">
       <div className="row wrap gap no-print" style={{ alignItems: 'flex-end' }}>
@@ -239,6 +250,7 @@ function Monthly({ kind, divisionId, division }) {
           <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
         </div>
         <button className="btn c-green" onClick={doExport} disabled={!s}>Export</button>
+        <ImageButton className="btn c-wa" build={image} file={`${k.exportName}_monthly_${month}`} disabled={!s} />
         <button className="btn" onClick={() => window.print()}>Print</button>
       </div>
       <h3 style={{ marginTop: 12 }}>{k.title} — {monthName}</h3>

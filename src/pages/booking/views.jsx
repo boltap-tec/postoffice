@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { downloadCSV, copyText } from '../../utils'
 import { Stat, Bar } from '../../components/AadharPerf'
 import Icon from '../../components/Icon'
+import ImageButton from '../../components/ImageButton'
 import { spanLabel, growth } from '../../booking'
 
 const n = (v) => Math.round(v).toLocaleString('en-IN')
@@ -17,9 +18,34 @@ function Change({ value }) {
   return <span className={`nowrap ${value >= 0 ? 'ok-text' : 'bad-text'}`}>{value >= 0 ? '▲' : '▼'} {Math.abs(value).toFixed(0)}%</span>
 }
 
+/* ---------- parts of the WhatsApp images ---------- */
+
+const png = (file, what = '') => file.replace(/\.csv$/, what)
+const chg = (v) => (v == null ? '—' : { t: `${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(0)}%`, tone: v >= 0 ? 'ok' : 'bad' })
+
+const subBlock = (subs) => ({
+  title: 'Sub division performance', cols: ['Sub division', '#Offices', '#Nil', '#Articles', '#Per day', '#Change', '#Revenue'],
+  rows: subs.map((s) => [s.sub, s.offices, s.nil ? { t: s.nil, tone: 'bad' } : 0, n(s.articles), avg(s.perDay), chg(s.change), rs(s.amount)]),
+  total: ['Total', sum(subs, 'offices'), sum(subs, 'nil'), n(sum(subs, 'articles')), avg(sum(subs, 'perDay')), chg(growth(sum(subs, 'perDay'), sum(subs, 'prevDay'))), rs(sum(subs, 'amount'))],
+})
+const productBlock = (rows, title, total) => ({
+  title, cols: ['Product', '#Articles', '#Per day', '#Change', '#Offices', '#Revenue'], empty: 'No booking of this product',
+  rows: rows.map((p) => [p.product, n(p.articles), avg(p.perDay), chg(p.change), p.offices, rs(p.amount)]),
+  total: total && rows.length > 1 ? ['Total', n(sum(rows, 'articles')), avg(sum(rows, 'perDay')), '', '', rs(sum(rows, 'amount'))] : null,
+})
+const moverBlock = (title, rows, empty) => ({
+  title, empty, cols: ['Office', '#Before / day', '#Now / day', '#Change'],
+  rows: rows.map((o) => [{ t: o.name, sub: o.sub }, avg(o.prevDay), avg(o.perDay), chg(o.change)]),
+})
+const officeBlock = (rows, title) => ({
+  title, empty: 'No offices', cols: ['#', 'Office', 'Sub division', '#Articles', '#Per day', '#Change', '#Revenue'],
+  rows: rows.map((o, i) => [i + 1, o.name, o.sub.replace(/ sub[ -]?division$/i, ''), o.articles ? n(o.articles) : { t: 'Nil', tone: 'bad' }, avg(o.perDay), chg(o.change), rs(o.amount)]),
+  total: rows.length > 1 ? ['', `Total, ${rows.length} offices`, '', n(sum(rows, 'articles')), avg(sum(rows, 'perDay')), chg(growth(sum(rows, 'perDay'), sum(rows, 'prevDay'))), rs(sum(rows, 'amount'))] : null,
+})
+
 /* ---------- Overview ---------- */
 
-export function Overview({ r }) {
+export function Overview({ r, img, file }) {
   const { offices, subs, products, cov, prev, trend } = r
   const articles = sum(offices, 'articles')
   const amount = sum(offices, 'amount')
@@ -27,8 +53,21 @@ export function Overview({ r }) {
   const ch = prev.days ? growth(articles / cov.days, sum(offices, 'prev') / prev.days) : null
   const diff = (o) => o.perDay - o.prevDay
   const moved = prev.days ? [...offices].sort((a, b) => diff(b) - diff(a)) : []
+  const gainers = moved.filter((o) => diff(o) > 0).slice(0, 5)
+  const fallers = moved.filter((o) => diff(o) < 0).slice(-5).reverse()
+  const image = () => ({
+    ...img, title: 'Booking Report',
+    blocks: [
+      { stats: [['Articles booked', n(articles)], ['Revenue', rs(amount)], ['Articles per day', n(articles / cov.days)],
+        ['Change per day', ch == null ? '—' : chg(ch).t, ch == null ? '' : chg(ch).tone], ['Offices that booked', `${active} / ${offices.length}`, 'ok'], ['Nil booking offices', offices.length - active, 'bad']] },
+      subBlock(subs),
+      ...(prev.days ? [moverBlock('Top gainers', gainers, 'No office has grown'), moverBlock('Biggest falls', fallers, 'No office has fallen')] : []),
+      productBlock(products.slice(0, 6), 'Top products by revenue'),
+    ],
+  })
   return (
     <>
+      <div className="row gap booking-tools"><ImageButton label="WhatsApp image of this report" className="btn c-wa" build={image} file={png(file)} /></div>
       <div className="stats booking-stats">
         <Stat icon="mail" label="Articles booked" value={articles} hint={ch == null ? '' : `${ch >= 0 ? '▲' : '▼'} ${Math.abs(ch).toFixed(1)}% per day on last month`} />
         <Stat icon="rupee" label="Revenue" value={Math.round(amount)} money hint={articles ? `₹${(amount / articles).toFixed(1)} per article` : ''} />
@@ -39,12 +78,13 @@ export function Overview({ r }) {
       <Trend trend={trend} />
       <div className="card">
         <h3><Icon name="layers" size={18} />Sub division performance</h3>
+        <div className="row gap booking-tools"><ImageButton build={() => ({ ...img, title: 'Booking: Sub Divisions', blocks: [subBlock(subs)] })} file={png(file, '_subdivisions')} /></div>
         <SubTable subs={subs} amount={amount} />
       </div>
       {prev.days > 0 && (
         <div className="booking-two">
-          <Movers title="Top gainers" icon="chart" rows={moved.filter((o) => diff(o) > 0).slice(0, 5)} empty="No office has grown." />
-          <Movers title="Biggest falls" icon="alert" rows={moved.filter((o) => diff(o) < 0).slice(-5).reverse()} empty="No office has fallen." />
+          <Movers title="Top gainers" icon="chart" rows={gainers} empty="No office has grown." />
+          <Movers title="Biggest falls" icon="alert" rows={fallers} empty="No office has fallen." />
         </div>
       )}
       <div className="card">
@@ -154,14 +194,15 @@ function ProductTable({ rows, amount, total }) {
 
 const pctCell = (v) => (v == null ? '' : v.toFixed(1))
 
-export function Products({ r, title, file }) {
+export function Products({ r, title, file, img }) {
   const exportCsv = () => downloadCSV(file, r.products.map((p) => ({
     Product: p.product, Articles: p.articles, 'Articles per day': two(p.perDay), 'Change %': pctCell(p.change), Offices: p.offices, Revenue: two(p.amount),
   })))
   return (
     <div className="card">
       <h3><Icon name="tag" size={18} />{title}</h3>
-      <div className="row gap booking-tools"><button className="btn sm c-green" disabled={!r.products.length} onClick={exportCsv}>Export CSV</button></div>
+      <div className="row gap booking-tools"><button className="btn sm c-green" disabled={!r.products.length} onClick={exportCsv}>Export CSV</button>
+        <ImageButton disabled={!r.products.length} build={() => ({ ...img, title: 'Booking: Products', blocks: [productBlock(r.products, 'Product wise booking', true)] })} file={png(file)} /></div>
       <ProductTable rows={r.products} amount={sum(r.products, 'amount')} total />
     </div>
   )
@@ -187,7 +228,8 @@ function useOfficeFilter(offices) {
       <input aria-label="Search office" placeholder="Search office name or ID" value={text} onChange={(e) => setText(e.target.value)} />
     </>
   )
-  return { rows, controls }
+  const note = [sub, type, text.trim() && `"${text.trim()}"`].filter(Boolean).join(', ')
+  return { rows, controls, note }
 }
 
 const SORTS = [
@@ -198,10 +240,10 @@ const SORTS = [
   ['name', 'Sub division, then name', () => 0],
 ]
 
-export function Offices({ r, title, file }) {
-  const { rows, controls } = useOfficeFilter(r.offices)
+export function Offices({ r, title, file, img }) {
+  const { rows, controls, note } = useOfficeFilter(r.offices)
   const [sort, setSort] = useState('articles')
-  const by = SORTS.find(([k]) => k === sort)[2]
+  const [, sortName, by] = SORTS.find(([k]) => k === sort)
   const list = [...rows].sort((a, b) => by(a, b) || a.sub.localeCompare(b.sub) || a.name.localeCompare(b.name))
   return (
     <div className="card">
@@ -210,6 +252,7 @@ export function Offices({ r, title, file }) {
         {controls}
         <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)}>{SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         <button className="btn sm c-green" disabled={!list.length} onClick={() => downloadCSV(file, list.map(officeCsv))}>Export CSV</button>
+        <ImageButton disabled={!list.length} build={() => ({ ...img, title: 'Booking: Offices', blocks: [officeBlock(list, [`Office wise booking (${sortName})`, note].filter(Boolean).join(': '))] })} file={png(file)} />
       </div>
       <OfficeTable rows={list} />
     </div>
@@ -243,10 +286,10 @@ function OfficeTable({ rows }) {
 
 /* ---------- Nil & low booking ---------- */
 
-export function NilLow({ r, title, file, division, onToast }) {
+export function NilLow({ r, title, file, img, division, onToast }) {
   const [limit, setLimit] = useState('10')
   const [show, setShow] = useState('nil')
-  const { rows, controls } = useOfficeFilter(r.offices)
+  const { rows, controls, note } = useOfficeFilter(r.offices)
   const max = Number(limit) || 0
   const nil = rows.filter((o) => !o.articles)
   const low = rows.filter((o) => o.articles > 0 && o.articles <= max)
@@ -260,10 +303,29 @@ export function NilLow({ r, title, file, division, onToast }) {
     }
     if (await copyText(lines.join('\n'))) onToast({ text: 'List copied, paste it in WhatsApp' })
   }
+  const heading = show === 'nil' ? 'Nil Booking Offices' : `Offices with 1 to ${max} articles`
+  const listImage = () => ({
+    ...img, title: heading, sub: [title, note],
+    blocks: [
+      { stats: [['Offices', rows.length], ['Booked', rows.length - nil.length, 'ok'], ['Nil booking', nil.length, 'bad'], ...(show === 'nil' ? [] : [[`1 to ${max} articles`, low.length, 'warn']])] },
+      { title: `${heading} (${list.length})`, groups: [...new Set(list.map((o) => o.sub))].map((s) => ({ name: s, items: list.filter((o) => o.sub === s).map((o) => (show === 'nil' ? o.name : `${o.name}: ${o.articles}`)) })) },
+    ],
+  })
+  const nilRow = (name, subs) => {
+    const all = sum(subs, 'offices')
+    const none = sum(subs, 'nil')
+    const count = (t, i) => subs.reduce((a, s) => a + s.nilBy[t][i], 0)
+    return [name, ...TYPES.map((t) => `${count(t, 1)} / ${count(t, 0)}`), { t: none, tone: none ? 'bad' : 'ok' }, `${all ? Math.round(((all - none) / all) * 100) : 0}%`]
+  }
+  const subImage = () => ({
+    ...img, title: 'Nil Booking by Sub Division',
+    blocks: [{ title: 'Nil offices / total offices', cols: ['Sub division', ...TYPES.map((t) => `#${t}`), '#All nil', '#Offices that booked'], rows: r.subs.map((s) => nilRow(s.sub, [s])), total: r.subs.length > 1 ? nilRow('Total', r.subs) : null }],
+  })
   return (
     <>
       <div className="card">
         <h3><Icon name="layers" size={18} />Nil booking by sub division</h3>
+        <div className="row gap booking-tools"><ImageButton build={subImage} file={png(file, '_subdivisions')} /></div>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Sub division</th>{TYPES.map((t) => <th key={t} className="num">{t} nil / total</th>)}<th className="num">All nil</th><th>Offices that booked</th></tr></thead>
@@ -284,7 +346,8 @@ export function NilLow({ r, title, file, division, onToast }) {
           </div>
           <label className="row gap small">Low limit <input className="bk-limit" inputMode="numeric" value={limit} onChange={(e) => setLimit(e.target.value.replace(/\D/g, '').slice(0, 5))} /></label>
           {controls}
-          <button className="btn sm" disabled={!list.length} onClick={copy}>Copy for WhatsApp</button>
+          <button className="btn sm" disabled={!list.length} onClick={copy}>Copy as text</button>
+          <ImageButton disabled={!list.length} build={listImage} file={png(file, show === 'nil' ? '_nil' : '_low')} />
           <button className="btn sm c-green" disabled={!list.length} onClick={() => downloadCSV(file, list.map(officeCsv))}>Export CSV</button>
         </div>
         {show === 'nil' && stopped > 0 && <p className="warn-text small">{stopped} of these offices booked last month but have nothing in this period.</p>}

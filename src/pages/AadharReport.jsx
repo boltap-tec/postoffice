@@ -6,7 +6,8 @@ import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import { Stat, RangePicker, GroupTable, rangeLabel, monthStart, AadharHero, SectionTitle, WideTable } from '../components/AadharPerf'
 import Icon from '../components/Icon'
-import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText } from '../aadhar'
+import ImageButton from '../components/ImageButton'
+import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, entryColumns, daysInRange, officeRows, statsOf, groupStats, pct, notUpdatedText, officeListBlock, officeFiguresBlock } from '../aadhar'
 
 export default function AadharReport() {
   const ctx = useActiveDivision()
@@ -57,6 +58,15 @@ export default function AadharReport() {
   const notUpdated = inSub.filter((r) => r.active && r.days < days)
   const reminder = division ? notUpdatedText({ rows: notUpdated, label: rangeLabel(from, to), where: `${division.name}${sub ? ` / ${sub}` : ''}`, link: divisionLink(division.slug), days }) : ''
 
+  const showName = { all: 'All offices', pending: days === 1 ? 'Not updated' : 'Missed a day', done: 'Updated', nil: 'Nil performance' }[show]
+  const image = () => ({
+    title: show === 'nil' ? 'Aadhaar: Nil Performance' : show === 'pending' ? 'Aadhaar: Not Updated' : 'Aadhaar Report', division: `${division.name}${sub ? ` / ${sub}` : ''}`, sub: rangeLabel(from, to),
+    blocks: [
+      { stats: [['Offices', all.offices], [days === 1 ? 'Not updated' : 'Missed a day', all.missed, 'bad'], ['Nil performance', all.nil, 'warn'], ['Update %', `${all.updPct}%`], ['Transactions', tot.total, 'ok'], ['Amount', rupees(tot.amount), 'ok']] },
+      show === 'pending' || show === 'nil' ? officeListBlock(showName, summary, show === 'pending' ? days : 1) : officeFiguresBlock(`Office wise: ${showName}`, summary, days),
+    ],
+  })
+
   const exportSummary = () => downloadCSV(`aadhar_summary_${division?.slug}_${from}_to_${to}.csv`, summary.map((a) => ({
     'Sub Division': a.sub_division, Office_id: a.office_id, office_name: a.office_name, Station_ID: a.station_id,
     'Days updated': a.days, 'Days missed': Math.max(0, days - a.days), 'Update %': pct(a.days, days), 'Camp days': a.camps,
@@ -105,7 +115,7 @@ export default function AadharReport() {
             {AMOUNT_FIELDS.map((f) => <Stat key={f.key} icon={f.key === 'amount' ? 'rupee' : undefined} label={f.short} value={tot[f.key]} money tone={f.key === 'amount' ? 'ok solid' : 'ok soft'} />)}
           </div>
 
-          <GroupTable title={`Sub division wise consolidated — ${rangeLabel(from, to)}`} label="Sub Division" groups={subGroups} days={days}
+          <GroupTable title={`Sub division wise consolidated — ${rangeLabel(from, to)}`} label="Sub Division" groups={subGroups} days={days} where={division?.name}
             selected={sub} onPick={(s) => setSub(sub === s ? '' : s)} exportName={`aadhar_subdivisions_${division?.slug}_${from}_to_${to}.csv`} />
 
           <div className="card">
@@ -118,6 +128,7 @@ export default function AadharReport() {
                     <a className="btn sm c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">WhatsApp not-updated ({notUpdated.length})</a>
                   </>
                 )}
+                <ImageButton build={image} file={`aadhar_report_${show}_${division?.slug}_${from}_to_${to}`} disabled={!summary.length} />
                 <button className="btn sm c-green" onClick={exportSummary}>Export summary</button>
                 <button className="btn sm c-green" onClick={exportDaily}>Export day-wise</button>
               </div>

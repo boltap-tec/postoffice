@@ -10,6 +10,16 @@ function rowsToObjects(rows) {
   return clean.slice(1).map((r) => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? null])))
 }
 
+// The first sheet as plain rows of cells, for files with title lines above the headings.
+export async function readRows(file) {
+  if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {
+    const Papa = (await import('papaparse')).default
+    return Papa.parse(await file.text(), { skipEmptyLines: true }).data
+  }
+  const { default: readExcelFile } = await import('read-excel-file/browser')
+  return (await readExcelFile(file))[0]?.data || []
+}
+
 // Returns { sheetName: [ {Header: value, ...}, ... ], ... }
 export async function readWorkbook(file) {
   if (/\.csv$/i.test(file.name) || file.type === 'text/csv') {

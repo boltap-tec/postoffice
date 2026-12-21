@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, errMsg, copyText, divisionLink } from '../utils'
-import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, notUpdatedText } from '../aadhar'
+import { COUNT_FIELDS, AMOUNT_FIELDS, calcAmounts, countTotal, rupees, notUpdatedText, officeListBlock } from '../aadhar'
+import ImageButton from '../components/ImageButton'
 
 const EMPTY = { ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.key, ''])), entry_place: 'Office', camp_details: '', camp_address: '', operator_id: '' }
 
@@ -303,6 +304,9 @@ function StatusView({ division }) {
       {show === 'pending' && pend.length > 0 && (
         <div className="row gap wrap" style={{ marginBottom: 12 }}>
           <a className="btn c-wa" href={`https://wa.me/?text=${encodeURIComponent(reminder)}`} target="_blank" rel="noreferrer">Share list on WhatsApp</a>
+          <ImageButton label="Share as image" className="btn c-wa" file={`aadhar_not_updated_${division.slug}_${date}`}
+            build={() => ({ title: 'Aadhaar: Not Updated', division: `${division.name}${sub ? ` / ${sub}` : ''}`, sub: fmtDate(date),
+              blocks: [{ stats: [['Offices', inSub.length], ['Updated', up.length, 'ok'], ['Not updated', pend.length, 'bad']] }, officeListBlock('Not updated', pend)] })} />
           <button className="btn" onClick={async () => { if (await copyText(reminder)) { setCopied(true); setTimeout(() => setCopied(false), 2000) } }}>{copied ? 'Copied' : 'Copy list'}</button>
         </div>
       )}

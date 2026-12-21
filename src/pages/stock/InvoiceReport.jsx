@@ -5,6 +5,7 @@ import { useLookups } from './lookups'
 import { fetchAll, fmtDate, fmtNum, todayIST, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
+import ImageButton from '../../components/ImageButton'
 
 function Inner({ divisionId, division }) {
   const lk = useLookups(divisionId, ['items', 'offices'])
@@ -61,6 +62,23 @@ function Inner({ divisionId, division }) {
       })],
   }]).catch((e) => setToast({ type: 'err', text: errMsg(e) }))
 
+  const image = () => ({
+    title: 'Stock Issue Report', division: division?.name, sub: [`${fmtDate(f.from)} to ${fmtDate(f.to)}`, [f.so, offices[f.office]?.office_name, items[f.item]?.name].filter(Boolean).join(', ')],
+    blocks: [
+      ...(f.view === 'Office_Wise' ? [] : byItem.map((g) => ({
+        title: [g.item.name, g.item.description].filter(Boolean).join(' – '), cols: ['Date', '#Indent No', 'Office', '#Qty'],
+        rows: g.lines.map((r) => [fmtDate(r.indent_date), String(r.indent_no), { t: offices[r.office_ref]?.office_name, sub: offices[r.office_ref]?.sub_office_name }, fmtNum(r.qty)]),
+        total: ['Total', '', '', `${fmtNum(g.qty)} ${g.item.unit_type || ''}`],
+      }))),
+      ...(f.view === 'Item_Wise' ? [] : [{
+        title: 'Office wise', cols: ['Office', 'Date', '#Indent No', 'Items', 'Ack'],
+        rows: invoices.map((v) => [{ t: v.office.office_name, sub: v.office.sub_office_name }, fmtDate(v.date), String(v.no),
+          v.lines.map((l) => `${items[l.item_ref]?.name} – ${fmtNum(l.qty, 0)} ${items[l.item_ref]?.unit_type || ''}`).join(', '),
+          v.lines.every((l) => l.ack_received) ? { t: 'Received', tone: 'ok' } : { t: 'Pending', tone: 'bad' }]),
+      }]),
+    ],
+  })
+
   if (!lk.loaded) return <p className="muted">Loading…</p>
 
   return (
@@ -89,6 +107,7 @@ function Inner({ divisionId, division }) {
             <>
               <button type="button" className="btn c-violet" onClick={() => window.print()}>🖨 Print_Invoice ({invoices.length})</button>
               <button type="button" className="btn c-green" onClick={exportXlsx}>Export</button>
+              <ImageButton className="btn c-wa" build={image} file={`stock_issues_${f.from}_to_${f.to}`} />
             </>
           )}
         </div>

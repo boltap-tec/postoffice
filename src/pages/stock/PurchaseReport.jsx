@@ -5,10 +5,11 @@ import { useLookups } from './lookups'
 import { fetchAll, fmtDate, fmtNum, todayIST, finYearStart, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
+import ImageButton from '../../components/ImageButton'
 
 const GROUPS = { item: 'Item', vendor: 'Vendor', account: 'Account code', type: 'Purchase type' }
 
-function Inner({ divisionId }) {
+function Inner({ divisionId, division }) {
   const lk = useLookups(divisionId, ['items', 'vendors', 'accounts'])
   const [f, setF] = useState({ from: finYearStart(), to: todayIST(), item: '', group: 'item' })
   const [rows, setRows] = useState(null)
@@ -51,6 +52,12 @@ function Inner({ divisionId }) {
       ...(rows || []).map((r) => { const i = items[r.item_ref] || {}; return [fmtDate(r.purchase_date), i.item_code, i.name, i.description, Number(r.qty), Number(r.rate), Number(r.total_amount), vendors[r.vendor_ref]?.name, r.purchase_type, accounts[r.account_ref]?.code, r.purchase_no, r.remarks] })] },
   ]).catch((e) => setToast({ type: 'err', text: errMsg(e) }))
 
+  const image = () => ({
+    title: 'Stock Purchase Report', division: division?.name, sub: [`${fmtDate(f.from)} to ${fmtDate(f.to)}`, f.item && items[f.item]?.name],
+    blocks: [{ title: `${GROUPS[f.group]} wise`, cols: [GROUPS[f.group], '#Purchases', '#Qty', '#Amount'],
+      rows: groups.map((g) => [g.k, g.n, fmtNum(g.qty), fmtNum(g.amt)]), total: ['Total', rows.length, '', fmtNum(total)] }],
+  })
+
   if (!lk.loaded) return <p className="muted">Loading…</p>
   return (
     <>
@@ -63,6 +70,7 @@ function Inner({ divisionId }) {
           <select value={f.group} onChange={set('group')}>{Object.entries(GROUPS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></div>
         <button className="btn primary">Submit</button>
         {rows?.length > 0 && <button type="button" className="btn c-green" onClick={exportXlsx}>Export</button>}
+        {rows?.length > 0 && <ImageButton className="btn c-wa" build={image} file={`purchase_report_${f.from}_to_${f.to}`} />}
       </form>
       {rows && (
         <div className="card">
@@ -85,5 +93,5 @@ function Inner({ divisionId }) {
 }
 
 export default function PurchaseReport() {
-  return <StockShell title="Purchase Report">{(divisionId) => <Inner divisionId={divisionId} />}</StockShell>
+  return <StockShell title="Purchase Report">{(divisionId, division) => <Inner divisionId={divisionId} division={division} />}</StockShell>
 }

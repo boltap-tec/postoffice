@@ -6,6 +6,7 @@ import { fetchAll, todayIST, fmtDate, downloadCSV, errMsg, finYearStart } from '
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
+import ImageButton from '../components/ImageButton'
 import { Stat, Bar, AadharHero, SectionTitle, rangeLabel } from '../components/AadharPerf'
 import { rupees, pct, daysInRange } from '../aadhar'
 
@@ -149,6 +150,20 @@ export default function AadharTargets() {
     Status: STATUS[r.p.status][1], Note: r.t.note,
   })))
 
+  const image = () => ({
+    title: 'Aadhaar Target vs Achievement', division: `${division.name}${sub ? ` / ${sub}` : ''}`, sub: [periodText, q.trim() && `Search: ${q.trim()}`],
+    blocks: [
+      { stats: [['Targets', shown.length], ['Achieved', count('achieved'), 'ok'], ['On track', count('on_track'), 'ok'], ['Behind', count('behind'), 'warn'], ['Not achieved', count('missed'), 'bad']] },
+      ...[['target_txn', 'total', 'Transactions', 'txnPct', (v) => v.toLocaleString('en-IN')], ['target_amount', 'amount', 'Amount', 'amtPct', rupees]].map(([tk, ak, name, pk, f]) => ({
+        title: name, cols: ['Name', '#Target', '#Achieved', '#Balance', '#%', 'Status'],
+        rows: shown.filter((r) => r.t[tk]).map((r) => [
+          { t: r.name, sub: [r.t.scope === 'office' && r.subDiv, period === 'all' && rangeLabel(r.t.period_from, r.t.period_to)].filter(Boolean).join(' · ') },
+          f(r.t[tk]), f(r.a[ak]), f(Math.max(0, r.t[tk] - r.a[ak])), `${r.p[pk]}%`, { t: STATUS[r.p.status][1], tone: STATUS[r.p.status][0] },
+        ]),
+      })).filter((b) => b.rows.length),
+    ],
+  })
+
   const del = async (t) => {
     if (!window.confirm('Delete this target?')) return
     const { error } = await supabase.from('aadhar_targets').delete().eq('id', t.id)
@@ -213,6 +228,7 @@ export default function AadharTargets() {
               <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="report" size={16} /></span>Target vs achievement — {periodText}</h3>
               <div className="row gap wrap">
                 <input placeholder="Search office" value={q} onChange={(e) => setQ(e.target.value)} />
+                <ImageButton build={image} file={`aadhar_targets_${division?.slug}_${period.replace('|', '_to_')}`} disabled={!shown.length} />
                 <button className="btn sm c-green" onClick={exportCsv} disabled={!shown.length}>Export CSV</button>
                 <button className="btn sm" onClick={load}>Refresh</button>
               </div>

@@ -11,6 +11,7 @@ const MENU = [
     { to: '/aadhar', label: 'Dashboard', icon: 'chart', end: true, module: 'aadhar', hint: 'Performance at a glance' },
     { to: '/aadhar/report', label: 'Report', icon: 'report', module: 'aadhar', hint: 'Office-wise figures' },
     { to: '/aadhar/upload', label: 'Daily Upload', icon: 'upload', module: 'aadhar', hint: 'New, MBU and other for a day' },
+    { to: '/aadhar/uidai', label: 'UIDAI Check', icon: 'swap', module: 'aadhar', hint: 'UIDAI counts against our entries' },
     { to: '/aadhar/targets', label: 'Targets', icon: 'tasks', module: 'aadhar', hint: 'Targets and achievement' },
   ] },
   { to: '/stock', label: 'Stock Branch', icon: 'box', module: 'stock' },

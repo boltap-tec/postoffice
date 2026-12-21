@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
 import { fetchAll, errMsg, fmtDate, fmtTime } from '../../utils'
 import CrudTable from '../../components/CrudTable'
+import ImageButton from '../../components/ImageButton'
 import ItShell from './ItShell'
 import { useCanEdit } from '../../auth'
 import { useIt, okPill, KIT_OPTS, WORKING_OPTS, NSP_OPTS, STATUS_KINDS, KIND_PILL } from './data'
@@ -25,16 +26,16 @@ const officeCol = (options, extra = {}) => ({ key: 'office_name', label: 'Office
 export function Requirements() {
   return (
     <ItShell title="Office requirements">
-      {(divisionId) => <ReqInner divisionId={divisionId} />}
+      {(divisionId, division) => <ReqInner divisionId={divisionId} division={division} />}
     </ItShell>
   )
 }
-function ReqInner({ divisionId }) {
+function ReqInner({ divisionId, division }) {
   const { loaded, options } = useOfficeOptions(divisionId, 'it_requirements')
   const [show, setShow] = useState('Pending')
   if (!loaded) return <p className="muted">Loading…</p>
   return (
-    <CrudTable table="it_requirements" divisionId={divisionId} exportName="Requirements" order={[['created_at', false]]}
+    <CrudTable table="it_requirements" divisionId={divisionId} exportName="Requirements" image={{ title: 'Office Requirements', division: division?.name }} order={[['created_at', false]]}
       searchKeys={['office_name', 'requirement']} newRow={{ status: 'Pending' }}
       filterRow={(r) => !show || r.status === show}
       toolbar={<select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show"><option value="Pending">Pending</option><option value="Completed">Completed</option><option value="">All</option></select>}
@@ -48,14 +49,14 @@ function ReqInner({ divisionId }) {
 }
 
 export function Tasks() {
-  return <ItShell title="Work to be done">{(divisionId) => <TasksInner divisionId={divisionId} />}</ItShell>
+  return <ItShell title="Work to be done">{(divisionId, division) => <TasksInner divisionId={divisionId} division={division} />}</ItShell>
 }
-function TasksInner({ divisionId }) {
+function TasksInner({ divisionId, division }) {
   const { loaded, options } = useOfficeOptions(divisionId, 'it_tasks')
   const [show, setShow] = useState('Not_Completed')
   if (!loaded) return <p className="muted">Loading…</p>
   return (
-    <CrudTable table="it_tasks" divisionId={divisionId} exportName="Work_To_be_Done" order={[['task_date', false]]}
+    <CrudTable table="it_tasks" divisionId={divisionId} exportName="Work_To_be_Done" image={{ title: 'Work To Be Done', division: division?.name }} order={[['task_date', false]]}
       searchKeys={['office_name', 'purpose', 'remarks']} newRow={{ status: 'Not_Completed', task_date: new Date().toISOString().slice(0, 10) }}
       filterRow={(r) => !show || r.status === show}
       derive={(r, k) => (k === 'status' && r.status === 'Completed' && !r.completed_date ? { ...r, completed_date: new Date().toISOString().slice(0, 10) } : r)}
@@ -73,15 +74,15 @@ function TasksInner({ divisionId }) {
 }
 
 export function Issues() {
-  return <ItShell title="Technical issues">{(divisionId) => <IssuesInner divisionId={divisionId} />}</ItShell>
+  return <ItShell title="Technical issues">{(divisionId, division) => <IssuesInner divisionId={divisionId} division={division} />}</ItShell>
 }
-function IssuesInner({ divisionId }) {
+function IssuesInner({ divisionId, division }) {
   const [show, setShow] = useState('Open')
   const wa = (m) => { const d = String(m || '').replace(/\D/g, '').slice(-10); return d.length === 10 ? `https://wa.me/91${d}` : null }
   return (
     <>
       <p className="muted small">Issues reported by offices on the Google Form. Import new responses from Master setup › Import, or add one here.</p>
-      <CrudTable table="it_issues" divisionId={divisionId} exportName="Technical_Issues" order={[['reported_at', false]]}
+      <CrudTable table="it_issues" divisionId={divisionId} exportName="Technical_Issues" image={{ title: 'Technical Issues', division: division?.name }} order={[['reported_at', false]]}
         searchKeys={['office_name', 'description', 'facility_id', 'mobile']} newRow={{ status: 'Open' }}
         filterRow={(r) => !show || r.status === show}
         toolbar={<select value={show} onChange={(e) => setShow(e.target.value)} aria-label="Show"><option value="Open">Open</option><option value="Resolved">Resolved</option><option value="">All</option></select>}
@@ -92,7 +93,7 @@ function IssuesInner({ divisionId }) {
           { key: 'description', label: 'Issue', type: 'textarea', required: true, render: (r) => <span className="clip">{r.description}</span> },
           { key: 'facility_id', label: 'Facility ID' },
           { key: 'profit_centre', label: 'Profit centre', hideInTable: true },
-          { key: 'mobile', label: 'Mobile / WhatsApp', render: (r) => (wa(r.mobile) ? <a href={wa(r.mobile)} target="_blank" rel="noreferrer">{r.mobile}</a> : r.mobile) },
+          { key: 'mobile', label: 'Mobile / WhatsApp', noImage: true, render: (r) => (wa(r.mobile) ? <a href={wa(r.mobile)} target="_blank" rel="noreferrer">{r.mobile}</a> : r.mobile) },
           { key: 'status', label: 'Status', type: 'select', options: opts(['Open', 'Resolved']), render: (r) => <span className={`pill ${r.status === 'Resolved' ? 'ok' : 'warn'}`}>{r.status}</span> },
           { key: 'action_taken', label: 'Action taken', type: 'textarea', hideInTable: true },
         ]} />
@@ -102,9 +103,9 @@ function IssuesInner({ divisionId }) {
 
 const PARTS = [['camera', 'Camera'], ['iris', 'Iris'], ['printer', 'Printer'], ['link_4g', '4G']]
 export function AadhaarKits() {
-  return <ItShell title="Aadhaar kit status">{(divisionId) => <KitsInner divisionId={divisionId} />}</ItShell>
+  return <ItShell title="Aadhaar kit status">{(divisionId, division) => <KitsInner divisionId={divisionId} division={division} />}</ItShell>
 }
-function KitsInner({ divisionId }) {
+function KitsInner({ divisionId, division }) {
   const { loaded, options } = useOfficeOptions(divisionId, 'it_aadhaar_kits')
   const [rows, setRows] = useState([])
   const [v, setV] = useState(0)
@@ -137,7 +138,7 @@ function KitsInner({ divisionId }) {
           </div>
         </>
       )}
-      <CrudTable table="it_aadhaar_kits" divisionId={divisionId} exportName="Aadhaar_Kit_Status" order={[['office_name']]}
+      <CrudTable table="it_aadhaar_kits" divisionId={divisionId} exportName="Aadhaar_Kit_Status" image={{ title: 'Aadhaar Kit Status', division: division?.name }} order={[['office_name']]}
         searchKeys={['office_name', 'station', 'remarks']} onChanged={() => setV(v + 1)}
         newRow={{ working_status: 'Working', camera: 'Working', iris: 'Working', printer: 'Working', link_4g: 'Working' }}
         columns={[
@@ -153,14 +154,14 @@ function KitsInner({ divisionId }) {
 }
 
 export function Network() {
-  return <ItShell title="Network status">{(divisionId) => <NetInner divisionId={divisionId} />}</ItShell>
+  return <ItShell title="Network status">{(divisionId, division) => <NetInner divisionId={divisionId} division={division} />}</ItShell>
 }
-function NetInner({ divisionId }) {
+function NetInner({ divisionId, division }) {
   const { loaded, options } = useOfficeOptions(divisionId, 'it_network')
   const [show, setShow] = useState('')
   if (!loaded) return <p className="muted">Loading…</p>
   return (
-    <CrudTable table="it_network" divisionId={divisionId} exportName="Network_Status" order={[['office_name']]}
+    <CrudTable table="it_network" divisionId={divisionId} exportName="Network_Status" image={{ title: 'Network Status', division: division?.name }} order={[['office_name']]}
       searchKeys={['office_name', 'facility_id', 'weg_code', 'nsp1_contact_person']}
       newRow={{ network_condition: 'Working', nsp1_status: 'Working', nsp2_status: 'Not_Available' }}
       filterRow={(r) => !show || r.network_condition === show}
@@ -173,8 +174,8 @@ function NetInner({ divisionId }) {
         { key: 'nsp1_status', label: 'NSP1', type: 'select', options: opts(NSP_OPTS), render: (r) => okPill(r.nsp1_status) },
         { key: 'nsp2_status', label: 'NSP2', type: 'select', options: opts(NSP_OPTS), render: (r) => okPill(r.nsp2_status) },
         { key: 'nsp2_type', label: 'NSP2 type', type: 'select', options: opts(['RF', 'Dongle']) },
-        { key: 'nsp1_contact_person', label: 'NSP1 contact' },
-        { key: 'nsp1_contact_no', label: 'Contact no', render: (r) => (r.nsp1_contact_no ? <a href={`tel:${r.nsp1_contact_no}`}>{r.nsp1_contact_no}</a> : '') },
+        { key: 'nsp1_contact_person', label: 'NSP1 contact', noImage: true },
+        { key: 'nsp1_contact_no', label: 'Contact no', noImage: true, render: (r) => (r.nsp1_contact_no ? <a href={`tel:${r.nsp1_contact_no}`}>{r.nsp1_contact_no}</a> : '') },
         { key: 'remarks', label: 'Remarks' },
       ]} />
   )
@@ -219,9 +220,9 @@ export function Statuses() {
 }
 
 export function UpdateTracker() {
-  return <ItShell title="Update tracker">{(divisionId) => <TrackerInner divisionId={divisionId} />}</ItShell>
+  return <ItShell title="Update tracker">{(divisionId, division) => <TrackerInner divisionId={divisionId} division={division} />}</ItShell>
 }
-function TrackerInner({ divisionId }) {
+function TrackerInner({ divisionId, division }) {
   const canEdit = useCanEdit()
   const it = useIt(divisionId, ['offices', 'assets'])
   const [marks, setMarks] = useState(null)
@@ -252,6 +253,13 @@ function TrackerInner({ divisionId }) {
     <div className="card">
       <h3>When each office last updated its inventory</h3>
       <p className="muted small">Oldest first. An office counts as updated when one of its assets is added, edited, transferred or has its status changed here, or when you mark it checked.</p>
+      <div className="row gap" style={{ marginBottom: 10 }}>
+        <ImageButton file="inventory_update_tracker" disabled={!list.length} build={() => ({
+          title: 'Inventory Update Tracker', division: division?.name, sub: `As on ${fmtDate(today)}`,
+          blocks: [{ title: 'Last updated, oldest first', cols: ['Office', 'Last updated', '#Days'],
+            rows: list.map((r) => [r.n, r.d ? fmtDate(r.d) : { t: 'Never', tone: 'bad' }, r.days === null ? '—' : { t: r.days, tone: r.days > 30 ? 'bad' : r.days > 14 ? 'warn' : 'ok' }]) }],
+        })} />
+      </div>
       {err && <div className="error">{err}</div>}
       <div className="table-wrap" style={{ maxHeight: '66vh' }}>
         <table>

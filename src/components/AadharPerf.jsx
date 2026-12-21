@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { todayIST, fmtDate, downloadCSV } from '../utils'
 import { COUNT_FIELDS, AMOUNT_FIELDS, rupees, pct, statsOf } from '../aadhar'
 import Icon from './Icon'
+import ImageButton from './ImageButton'
 
 export const monthStart = () => todayIST().slice(0, 8) + '01'
 
@@ -133,7 +134,7 @@ export function RangePicker({ from, to, onChange }) {
 }
 
 // Consolidated performance table: one row per group (sub division or division) plus a total row.
-export function GroupTable({ title, label, groups, days, onPick, selected, exportName, hint }) {
+export function GroupTable({ title, label, groups, days, onPick, selected, exportName, hint, where }) {
   const [view, setView] = useState('all')
   const all = statsOf([], days)
   for (const g of groups) {
@@ -154,6 +155,20 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
     'Total transactions': g.t.total, 'Share of transactions %': pct(g.t.total, all.t.total),
     ...Object.fromEntries(AMOUNT_FIELDS.map((f) => [f.label, g.t[f.key]])),
   })
+
+  const image = () => {
+    const [heading, period] = title.split(' — ')
+    const rows = (cells) => ({ rows: groups.map((g) => cells(g, g.name ?? (g.key || '—'))), total: groups.length > 1 ? cells(all, 'Total') : null })
+    return {
+      title: `Aadhaar: ${heading}`, division: where, sub: period,
+      blocks: [
+        { title: 'Update status', cols: [label, '#Offices', `#${upLabel}`, `#${missLabel}`, '#Update %', '#Nil perf.', '#Perf. %'],
+          ...rows((g, name) => [name, g.offices, { t: g.full, tone: 'ok' }, { t: g.missed, tone: g.missed ? 'bad' : '' }, `${g.updPct}%`, { t: g.nil, tone: g.nil ? 'bad' : '' }, `${g.perfPct}%`]) },
+        { title: 'Transactions and amount', cols: [label, ...COUNT_FIELDS.map((f) => `#${f.short}`), '#Total', '#Amount'],
+          ...rows((g, name) => [name, ...COUNT_FIELDS.map((f) => g.t[f.key]), g.t.total, rupees(g.t.amount)]) },
+      ],
+    }
+  }
 
   const Row = ({ g, name, total }) => (
     <tr className={`${onPick && !total ? 'click' : ''} ${selected && selected === g.key ? 'sel' : ''} ${total ? 'total-row' : ''}`}
@@ -176,7 +191,7 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
     <div className="card">
       <div className="row between wrap gap">
         <h3 style={{ margin: 0 }}><span className="h3-icon"><Icon name="chart" size={16} /></span>{title}</h3>
-        {exportName && <button className="btn sm c-green" onClick={() => downloadCSV(exportName, [...groups.map((g) => csvRow(g, g.name ?? g.key)), csvRow(all, 'TOTAL')])}>Export CSV</button>}
+        {exportName && <div className="row wrap gap"><ImageButton build={image} file={exportName.replace(/\.csv$/, '')} disabled={!groups.length} /><button className="btn sm c-green" onClick={() => downloadCSV(exportName, [...groups.map((g) => csvRow(g, g.name ?? g.key)), csvRow(all, 'TOTAL')])}>Export CSV</button></div>}
       </div>
       <WideTable view={view} onView={setView}>
         <table>

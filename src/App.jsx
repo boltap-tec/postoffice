@@ -14,6 +14,7 @@ import AadharReport from './pages/AadharReport'
 import PublicEntry from './pages/PublicEntry'
 const AadharTargets = lazy(() => import('./pages/AadharTargets'))
 const AadharUpload = lazy(() => import('./pages/AadharUpload'))
+const AadharUidai = lazy(() => import('./pages/AadharUidai'))
 const AreaCollect = lazy(() => import('./pages/AreaCollect'))
 const AreaDirectory = lazy(() => import('./pages/AreaCollect').then((m) => ({ default: m.AreaDirectory })))
 const AreaAdmin = lazy(() => import('./pages/AreaAdmin'))
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="/aadhar/report" element={<Protected module="aadhar"><AadharReport /></Protected>} />
         <Route path="/aadhar/targets" element={<Protected module="aadhar"><AadharTargets /></Protected>} />
         <Route path="/aadhar/upload" element={<Protected module="aadhar"><AadharUpload /></Protected>} />
+        <Route path="/aadhar/uidai" element={<Protected module="aadhar"><AadharUidai /></Protected>} />
         <Route path="/area" element={<Protected module="area"><AreaAdmin /></Protected>} />
         <Route path="/ccc" element={<Navigate to="/ccc/complaints" replace />} />
         <Route path="/ccc/complaints" element={<Protected module="ccc"><CccComplaints /></Protected>} />

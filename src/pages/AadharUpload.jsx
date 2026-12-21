@@ -6,6 +6,7 @@ import { fetchAll, todayIST, fmtDate, downloadCSV, copyText, errMsg } from '../u
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
+import ImageButton from '../components/ImageButton'
 import { AadharHero } from '../components/AadharPerf'
 import { UPLOAD_FIELDS, uploadRows, applyOrder, moveItem } from '../aadhar'
 
@@ -96,6 +97,15 @@ export default function AadharUpload() {
     ...rows.map((r, i) => [i + 1, r.sub_division, r.office_name, r.stations.join(', '), ...UPLOAD_FIELDS.map((f) => r[f.key])]),
   ], 'Table copied')
   const copyCounts = () => copy(rows.map((r) => UPLOAD_FIELDS.map((f) => r[f.key])), 'Counts copied')
+  const image = () => ({
+    title: 'Aadhaar Daily Upload', division: division.name, sub: fmtDate(date),
+    blocks: [{
+      title: 'Office wise counts', cols: ['#', 'Office', 'Station ID', ...UPLOAD_FIELDS.map((f) => `#${f.label}`), 'Status'],
+      rows: rows.map((r, i) => [i + 1, { t: r.office_name, sub: r.sub_division }, r.stations.join(', '), ...UPLOAD_FIELDS.map((f) => r[f.key]), { t: status(r), tone: r.updated === r.kits ? 'ok' : r.updated ? 'warn' : 'bad' }]),
+      total: ['', 'Total', '', ...UPLOAD_FIELDS.map((f) => sum(f.key)), ''],
+    }],
+    foot: pending.length ? `${pending.length} of ${rows.length} offices have not fully updated; their missing figures count as 0.` : '',
+  })
   const exportCsv = () => downloadCSV(`aadhar_upload_${division?.slug}_${date}.csv`, rows.map((r, i) => ({
     '#': i + 1, 'Sub Division': r.sub_division, Office: r.office_name, 'Station ID': r.stations.join(', '),
     ...Object.fromEntries(UPLOAD_FIELDS.map((f) => [f.label, r[f.key]])), Status: status(r),
@@ -131,6 +141,7 @@ export default function AadharUpload() {
                   {canEdit && <button className="btn sm" onClick={() => setDraft(saved)} disabled={rows.length < 2}><Icon name="swap" size={14} />Change order</button>}
                   <button className="btn sm" onClick={copyTable} disabled={!rows.length}>Copy table</button>
                   <button className="btn sm" onClick={copyCounts} disabled={!rows.length}>Copy counts only</button>
+                  <ImageButton build={image} file={`aadhar_upload_${division?.slug}_${date}`} disabled={!rows.length} />
                   <button className="btn sm c-green" onClick={exportCsv} disabled={!rows.length}>Export CSV</button>
                 </>
               )}

@@ -41,6 +41,7 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 - **Aadhaar Targets** (menu): the division admin, Aadhaar module admins and users with **Edit** on Aadhaar set a target (transactions and/or ₹ amount) for a period, for one office, every office, a sub division or the whole division. Pick a **Target period** to see target vs achieved, balance, achievement %, and status (Achieved / On track / Behind / Not achieved); Export CSV. Users with **View** see the report only.
 - Setup: run `supabase/aadhar-targets.sql` once (after `schema.sql` and `module-access.sql`).
 - **Aadhaar Daily Upload** (menu): one day's **New**, **MBU** (with + without amount) and **Other** (biometric + demographic) per office, kits of the same office added together, for entering in the other website. **Change order** puts the offices in any order (needs **Edit**). Run `supabase/aadhar-upload-order.sql` once so the order is shared by the whole division; without it the order stays on the device where it was set.
+- **Aadhaar UIDAI Check** (menu): upload the **Kit Date-wise Report** (.xlsx) from the UIDAI dashboard and compare its counts with the entries saved by the offices, office wise, date wise and as a list of differences. Kits are matched by Station ID. Only dates with UIDAI data are compared; closing dates that are 0 for every kit are not saved, because UIDAI has not published them yet. Uploading the same dates again replaces them. Uploading needs **Edit**. Setup: run `supabase/aadhar-uidai.sql` once (after `schema.sql` and `module-access.sql`).
 
 ### Area Directory (Area Data Collection)
 One common public link per division, `https://your-app.vercel.app/area/<division-link>`, no login. Staff pick **Sub Division → HO / SO / BO → their office** and add the areas, streets, villages and addressees (firms, schools, banks) it delivers to, with an optional Beat No. Nothing is published until it is approved.
@@ -56,6 +57,12 @@ Articles booked and revenue from the booking file (CSV / Excel, one row per offi
 - **Overview**, **Products**, **Offices**, **Nil & low booking**: choose a month, dates or the latest day, and a product or product group. Change compares the average per day with the month before, so a part month can be compared with a full month. Days not uploaded are listed on top.
 - A period file is one total, so it only counts when the chosen dates include all of it.
 - Setup: run `supabase/booking-analysis.sql` once (after `schema.sql` and `module-access.sql`).
+
+### WhatsApp images
+Reports have a **WhatsApp image** button that draws what is on the screen (same dates, filters and sorting) as a picture. A long list becomes more than one image.
+- **Share to WhatsApp** opens the share screen; **Download** saves the PNG; **Copy image** (computer) lets you paste it in WhatsApp Web with Ctrl + V.
+- Available in Booking Analysis, Aadhaar (dashboard, report, targets, daily upload, public Status tab), Area Directory offices, Stock (main stock, acknowledgements, purchase and invoice reports), System Admin lists and reports, and the Complaints / RTI monthly report. Phone numbers and names of complainants are left out.
+- **In the APK, sharing needs a new APK** (the app now includes the Share and Filesystem plugins): run the **Build Android APK** workflow once and reinstall. Older APKs show the image but cannot send it.
 
 ### Map
 **Map** (menu and Home tile) shows every office of the division on a map, coloured by type (H.O, S.O, B.O, Sub Division, Division). Made for field visits:

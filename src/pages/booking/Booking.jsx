@@ -91,6 +91,16 @@ export default function Booking({ view }) {
   const listed = fullMonth && months.includes(from.slice(0, 7))
   const oneDay = uploads?.filter((u) => u.from_date === u.to_date).pop()
   const title = `${filterLabel(filter)}, ${rangeLabel(from, to)}`
+  // Heading and notes of the report images.
+  const img = {
+    division: division?.name, sub: title,
+    foot: r && [
+      `Figures cover ${r.cov.days} day${r.cov.days === 1 ? '' : 's'}.`,
+      r.cov.missing.length > 0 && `Not uploaded yet: ${joinDays(r.cov.missing).join(', ')}.`,
+      r.cov.across.length > 0 && `Left out: ${r.cov.across.map((u) => rangeLabel(u.from_date, u.to_date)).join(', ')}.`,
+      r.prev.days > 0 && view !== 'nil' && `Change compares the average per day with ${monthName(pFrom)}.`,
+    ].filter(Boolean).join(' '),
+  }
   const file = (what) => `booking_${what}_${division?.slug}_${from}_to_${to}.csv`
 
   const body = () => {
@@ -104,10 +114,10 @@ export default function Booking({ view }) {
         <Coverage cov={r.cov} />
         {!r.cov.days ? <div className="card">No booking data for {rangeLabel(from, to)}.</div> : (
           <>
-            {view === 'overview' && <Overview r={r} />}
-            {view === 'products' && <Products r={r} title={title} file={file('products')} />}
-            {view === 'offices' && <Offices r={r} title={title} file={file('offices')} />}
-            {view === 'nil' && <NilLow r={r} title={title} file={file('nil_low')} division={division} onToast={setToast} />}
+            {view === 'overview' && <Overview r={r} img={img} file={file('overview')} />}
+            {view === 'products' && <Products r={r} title={title} file={file('products')} img={img} />}
+            {view === 'offices' && <Offices r={r} title={title} file={file('offices')} img={img} />}
+            {view === 'nil' && <NilLow r={r} title={title} file={file('nil_low')} img={img} division={division} onToast={setToast} />}
             <p className="muted small">
               {r.prev.days ? `Change compares the average per day with ${monthName(pFrom)} (${r.prev.days} days of data), so a part month can be compared with a full month.` : `No data for ${monthName(pFrom)}, so change is not shown.`}
               {' '}Averages count every calendar day, including Sundays and holidays.

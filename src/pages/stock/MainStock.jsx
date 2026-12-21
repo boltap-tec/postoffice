@@ -2,11 +2,12 @@ import { Fragment, useEffect, useState } from 'react'
 import { supabase } from '../../supabase'
 import StockShell from './StockShell'
 import { useLookups } from './lookups'
-import { fetchAll, fmtDate, fmtNum, errMsg } from '../../utils'
+import { fetchAll, fmtDate, fmtNum, todayIST, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
+import ImageButton from '../../components/ImageButton'
 
-function Inner({ divisionId }) {
+function Inner({ divisionId, division }) {
   const [rows, setRows] = useState(null)
   const [open, setOpen] = useState(null)
   const [toast, setToast] = useState(null)
@@ -26,6 +27,16 @@ function Inner({ divisionId }) {
     rows: [['Item_Name', 'Total_Available_Qty', 'Item_ID', 'Total_Purchased_Qty', 'Total_Issued_Qty', 'Total_Amount_Purchased', 'Item_Description', 'Item_Remarks', 'Unit_Type', 'Status'],
       ...[...avail, ...notAvail].map((r) => [r.name, Number(r.available_qty), r.item_code, Number(r.purchased_qty), Number(r.issued_qty), Number(r.purchased_amount), r.description, r.remarks, r.unit_type, Number(r.available_qty) > 0 ? 'Available' : 'Not_Available'])],
   }]).catch((e) => setToast({ type: 'err', text: errMsg(e) }))
+
+  const image = () => ({
+    title: 'Main Stock', division: division?.name, sub: `As on ${fmtDate(todayIST())}`,
+    blocks: [
+      { stats: [['Items available', avail.length, 'ok'], ['Not available', notAvail.length, 'bad']] },
+      { title: 'Stock position', cols: ['Item', '#Purchased', '#Issued', '#Available', 'Unit'],
+        rows: [['Available', avail], ['Not available', notAvail]].filter(([, l]) => l.length).flatMap(([name, l]) => [{ group: `${name} (${l.length})` },
+          ...l.map((r) => [{ t: r.name, sub: r.description }, fmtNum(r.purchased_qty), fmtNum(r.issued_qty), { t: fmtNum(r.available_qty), tone: Number(r.available_qty) > 0 ? 'ok' : 'bad' }, r.unit_type])]) },
+    ],
+  })
 
   const section = (title, list) => (
     <>
@@ -54,7 +65,7 @@ function Inner({ divisionId }) {
         <div className="stat"><div className="stat-value">₹{fmtNum(value, 0)}</div><div className="stat-label">Total purchased value</div></div>
       </div>
       <div className="card">
-        <div className="row between wrap gap"><p className="muted small" style={{ margin: 0 }}>Available = purchased − issued. Tap an item to see its purchases and issues.</p><button className="btn sm c-green" onClick={doExport}>Export</button></div>
+        <div className="row between wrap gap"><p className="muted small" style={{ margin: 0 }}>Available = purchased − issued. Tap an item to see its purchases and issues.</p><div className="row gap"><ImageButton build={image} file="main_stock" disabled={!rows.length} /><button className="btn sm c-green" onClick={doExport}>Export</button></div></div>
         <div className="table-wrap" style={{ marginTop: 10, maxHeight: '70vh' }}>
           <table>
             <thead><tr><th>Item_Name</th><th className="num">Total_Available_Qty</th><th>Item_ID</th><th className="num">Purchased</th><th className="num">Issued</th><th className="num">Total_Amount_Purchased</th><th>Item_Description</th><th>Unit_Type</th></tr></thead>
@@ -108,5 +119,5 @@ function Movements({ itemRef, divisionId }) {
 }
 
 export default function MainStock() {
-  return <StockShell title="Main Stock">{(divisionId) => <Inner divisionId={divisionId} />}</StockShell>
+  return <StockShell title="Main Stock">{(divisionId, division) => <Inner divisionId={divisionId} division={division} />}</StockShell>
 }
