@@ -1,7 +1,7 @@
 {
   "name": "spm-tool",
   "productName": "SPM Tool",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Half Margin and Interest Posting for sub offices, with offline work and sync",
   "author": "PO Portal",
   "private": true,

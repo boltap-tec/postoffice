@@ -6,6 +6,7 @@ import { SpmStore, serverApi, isOffline } from '../spm/store'
 import { subOffices, officeWithBos } from '../spm/offices'
 import Workspace, { saveCodesOnline, useStore } from '../spm/Workspace'
 import Toast from '../components/Toast'
+import Credit from '../components/Credit'
 import Icon from '../components/Icon'
 
 /* global __TOOL_VERSION__ */
@@ -51,6 +52,7 @@ export default function Tool() {
       {state?.error && <div className="center"><div className="card warn">The saved data on this computer could not be opened: {state.error}</div></div>}
       {state?.setup && <Setup onDone={start} />}
       {state?.store && <Main {...state} setState={setState} onToast={setToast} />}
+      <Credit />
       <Toast msg={toast} onClose={() => setToast(null)} />
     </>
   )
