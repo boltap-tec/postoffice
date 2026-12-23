@@ -318,8 +318,20 @@ table.lines select, table.lines input { width: 100%; }
   .print-only { display: block; }
   .ccc-page .table-wrap { max-height: none !important; overflow: visible; }
   .ccc-page .card > .row, .ccc-page td.right.nowrap, .ccc-page th:empty { display: none !important; }
-  .invoice { page-break-after: always; break-after: page; font-size: 13px; color: #000; }
-  .invoice:last-child { page-break-after: auto; break-after: auto; }
+  .inv-page { page-break-after: always; break-after: page; }
+  .inv-page:last-child { page-break-after: auto; break-after: auto; }
+  .invoice { font-size: 13px; color: #000; break-inside: avoid; }
+  /* Several invoices on a page: equal share of the page, dashed cut line between them, smaller text. */
+  .inv-per-2 .invoice { min-height: 130mm; font-size: 11px; }
+  .inv-per-3 .invoice { min-height: 86mm; font-size: 9.5px; }
+  .inv-per-4 .invoice { min-height: 64mm; font-size: 8.5px; }
+  .inv-page .invoice + .invoice { border-top: 1px dashed #777; padding-top: 3mm; }
+  :is(.inv-per-2, .inv-per-3, .inv-per-4) :is(.inv-table th, .inv-table td) { font-size: inherit; padding: 3px 6px; }
+  :is(.inv-per-3, .inv-per-4) .inv-title { font-size: 12px; }
+  :is(.inv-per-3, .inv-per-4) .inv-head { margin-bottom: 6px; padding-bottom: 3px; }
+  :is(.inv-per-3, .inv-per-4) .inv-meta { margin-bottom: 6px; line-height: 1.3; }
+  :is(.inv-per-2, .inv-per-3, .inv-per-4) .inv-notes { margin-bottom: 8px; line-height: 1.3; }
+  :is(.inv-per-2, .inv-per-3, .inv-per-4) .inv-sign { margin-top: 22px; }
 }
 .inv-head { text-align: center; border-bottom: 2px solid #000; padding-bottom: 6px; margin-bottom: 12px; }
 .inv-title { font-weight: 800; font-size: 16px; }

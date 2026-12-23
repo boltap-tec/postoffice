@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../../supabase'
 import StockShell from './StockShell'
 import { useLookups } from './lookups'
@@ -6,6 +6,9 @@ import { fetchAll, fmtDate, fmtNum, todayIST, errMsg } from '../../utils'
 import { writeWorkbook } from '../../excel'
 import Toast from '../../components/Toast'
 import ImageButton from '../../components/ImageButton'
+import { invoicesPdf } from './invoicePdf'
+import { saveBlob } from '../../mmu/render'
+import { inApp, shareFiles } from '../../share'
 
 function Inner({ divisionId, division }) {
   const lk = useLookups(divisionId, ['items', 'offices'])
@@ -13,6 +16,11 @@ function Inner({ divisionId, division }) {
   const [rows, setRows] = useState(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState(null)
+  const [perPage, setPerPage] = useState(() => Number(localStorage.getItem('invoicePerPage')) || 1)
+  const [skip, setSkip] = useState(() => new Set()) // invoice keys left out of print / PDF
+  const [pdfBusy, setPdfBusy] = useState(false)
+  useEffect(() => { localStorage.setItem('invoicePerPage', String(perPage)) }, [perPage])
+  useEffect(() => { setSkip(new Set()) }, [rows])
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
   const offices = lk.byId('offices'), items = lk.byId('items')
@@ -43,6 +51,22 @@ function Inner({ divisionId, division }) {
     }
     return [...m.values()]
   }, [rows, offices])
+
+  const chosen = invoices.filter((v) => !skip.has(v.key))
+  const pages = []
+  for (let i = 0; i < chosen.length; i += perPage) pages.push(chosen.slice(i, i + perPage))
+  const toggle = (k) => setSkip((s) => { const n = new Set(s); n.has(k) ? n.delete(k) : n.add(k); return n })
+
+  const makePdf = async () => {
+    if (!chosen.length) return setToast({ type: 'err', text: 'Tick at least one invoice' })
+    setPdfBusy(true)
+    try {
+      const blob = await invoicesPdf({ invoices: chosen, items, division, perPage })
+      const name = `Sale_Invoice_${f.from}_to_${f.to}.pdf`
+      if (inApp()) await shareFiles([new File([blob], name, { type: 'application/pdf' })], 'Sale invoice PDF')
+      else saveBlob(blob, name)
+    } catch (e) { setToast({ type: 'err', text: errMsg(e) }) } finally { setPdfBusy(false) }
+  }
 
   const byItem = useMemo(() => {
     const m = new Map()
@@ -105,13 +129,41 @@ function Inner({ divisionId, division }) {
           <button className="btn primary" disabled={busy}>{busy ? 'Loading…' : 'Submit'}</button>
           {rows && rows.length > 0 && (
             <>
-              <button type="button" className="btn c-violet" onClick={() => window.print()}>🖨 Print_Invoice ({invoices.length})</button>
+              <button type="button" className="btn c-violet" disabled={!chosen.length} onClick={() => window.print()}>🖨 Print_Invoice ({chosen.length})</button>
+              <button type="button" className="btn c-red" disabled={pdfBusy || !chosen.length} onClick={makePdf}>{pdfBusy ? 'Making PDF…' : `PDF_Invoice (${chosen.length})`}</button>
               <button type="button" className="btn c-green" onClick={exportXlsx}>Export</button>
               <ImageButton className="btn c-wa" build={image} file={`stock_issues_${f.from}_to_${f.to}`} />
             </>
           )}
         </div>
       </form>
+
+      {rows && invoices.length > 0 && (
+        <div className="card no-print" style={{ maxWidth: 760 }}>
+          <div className="row between wrap gap">
+            <h3 style={{ margin: 0 }}>Invoices to print / PDF</h3>
+            <div className="field" style={{ margin: 0 }}>
+              <label>Invoices per page</label>
+              <div className="seg">
+                {[1, 2, 3, 4].map((n) => <button type="button" key={n} className={perPage === n ? 'on' : ''} onClick={() => setPerPage(n)}>{n}</button>)}
+              </div>
+            </div>
+          </div>
+          <div className="row gap wrap" style={{ margin: '8px 0 6px' }}>
+            <button type="button" className="btn sm" onClick={() => setSkip(new Set())}>Tick all</button>
+            <button type="button" className="btn sm" onClick={() => setSkip(new Set(invoices.map((v) => v.key)))}>Clear</button>
+            <span className="muted small">{chosen.length} of {invoices.length} invoices · {pages.length} page(s) of A4</span>
+          </div>
+          <div className="checklist">
+            {invoices.map((v) => (
+              <label key={v.key} className="check">
+                <input type="checkbox" checked={!skip.has(v.key)} onChange={() => toggle(v.key)} />
+                <span>{v.office.office_name}<span className="muted small" style={{ display: 'block' }}>Indent {v.no} · {fmtDate(v.date)}</span></span>
+              </label>
+            ))}
+          </div>
+        </div>
+      )}
 
       {rows && (
         <div className="card no-print">
@@ -151,9 +203,13 @@ function Inner({ divisionId, division }) {
         </div>
       )}
 
-      {/* Printable invoices: hidden on screen, one page each when printing. */}
-      <div className="print-only">
-        {invoices.map((v) => <Invoice key={v.key} inv={v} items={items} division={division} />)}
+      {/* Printable invoices: hidden on screen; `perPage` invoices on each A4 page. */}
+      <div className={`print-only inv-per-${perPage}`}>
+        {pages.map((pg, i) => (
+          <div key={i} className="inv-page">
+            {pg.map((v) => <Invoice key={v.key} inv={v} items={items} division={division} />)}
+          </div>
+        ))}
       </div>
       <Toast msg={toast} onClose={() => setToast(null)} />
     </>
