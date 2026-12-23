@@ -57,7 +57,7 @@ function DivisionUsers({ divisionId, onToast }) {
     for (const a of acc || []) (r[a.user_id] ||= {})[a.module_key] = a.level
     setRights(r)
     if ((mods || []).some((m) => m.enabled && m.key === 'spm')) {
-      const [list, { data: links }] = await Promise.all([subOffices(supabase, divisionId).catch(() => []), ids.length ? supabase.from('spm_users').select('user_id, office_ref').in('user_id', ids) : { data: [] }])
+      const [list, { data: links }] = await Promise.all([subOffices(supabase, divisionId).catch((e) => { fail(e); return [] }), ids.length ? supabase.from('spm_users').select('user_id, office_ref').in('user_id', ids) : { data: [] }])
       setOffices(list)
       setOfficeOf(Object.fromEntries((links || []).map((l) => [l.user_id, l.office_ref])))
     }
@@ -191,6 +191,9 @@ function AddUser({ offices, modules, giveable, onDone, ok, fail, divisionId }) {
   const set = (k) => (e) => setF({ ...f, [k]: k === 'mobile' ? e.target.value.replace(/\D/g, '') : e.target.value })
   const needsOffice = ['view', 'edit'].includes(f.access.spm)
   const mine = modules.filter((m) => giveable(m.key).length)
+  const spm = mine.some((m) => m.key === 'spm')
+  // Choosing an office makes the user an SPM: Edit, unless View was already chosen.
+  const pickOffice = (office) => setF({ ...f, office, access: { ...f.access, spm: office ? f.access.spm || 'edit' : f.access.spm } })
   const submit = async (e) => {
     e.preventDefault()
     if (!Object.values(f.access).some(Boolean)) return fail('Give access to at least one module')
@@ -221,15 +224,23 @@ function AddUser({ offices, modules, giveable, onDone, ok, fail, divisionId }) {
         {mine.map((m) => (
           <div className="field" key={m.key} style={{ margin: 0 }}>
             <label>{m.name}</label>
-            <select value={f.access[m.key] || ''} onChange={(e) => setF({ ...f, access: { ...f.access, [m.key]: e.target.value } })}>
+            <select value={f.access[m.key] || ''} onChange={(e) => setF({ ...f, access: { ...f.access, [m.key]: e.target.value }, ...(m.key === 'spm' && !e.target.value && { office: '' }) })}>
               <option value="">No access</option>
               {giveable(m.key).map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
             </select>
           </div>
         ))}
-        {needsOffice && <div className="field" style={{ margin: 0 }}><label>SPM office *</label><OfficeSelect offices={offices} value={f.office} onChange={(office) => setF({ ...f, office })} label="SPM office" /></div>}
-        <button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create user'}</button>
       </div>
+      {spm && (
+        <div className="field" style={{ margin: '14px 0 0', maxWidth: 420 }}>
+          <label>SPM office (S.O / H.O){needsOffice ? ' *' : ''}</label>
+          {f.access.spm === 'admin' ? <div className="static">All offices of the division</div>
+            : <OfficeSelect offices={offices} value={f.office} onChange={pickOffice} label="SPM office" />}
+          <div className="muted small">{offices.length ? 'For an SPM, choose the office here. They see only this office and its B.Os. Leave empty for other users.'
+            : 'No S.O or H.O found in Office Details of this division.'}</div>
+        </div>
+      )}
+      <button className="btn primary" style={{ marginTop: 14 }} disabled={busy}>{busy ? 'Creating…' : 'Create user'}</button>
     </form>
   )
 }
