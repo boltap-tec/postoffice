@@ -75,9 +75,10 @@ export async function importOffices(supabase, divisionId, offices) {
   if (withStations.length) {
     const saved = await fetchAll(() => supabase.from('offices').select('id, office_id').eq('division_id', divisionId).order('id'))
     const idOf = Object.fromEntries(saved.map((o) => [o.office_id, o.id]))
-    const stations = withStations.flatMap((o) => o.stations.map((s) => ({ division_id: divisionId, office_ref: idOf[o.office_id], station_id: s, active: true })))
+    // New stations are added; existing ones are left as they are, so an inactive (old) station stays inactive.
+    const stations = withStations.flatMap((o) => o.stations.map((s) => ({ division_id: divisionId, office_ref: idOf[o.office_id], station_id: s })))
     for (let i = 0; i < stations.length; i += 500) {
-      const { error } = await supabase.from('aadhar_stations').upsert(stations.slice(i, i + 500), { onConflict: 'office_ref,station_id' })
+      const { error } = await supabase.from('aadhar_stations').upsert(stations.slice(i, i + 500), { onConflict: 'office_ref,station_id', ignoreDuplicates: true })
       if (error) throw error
     }
   }

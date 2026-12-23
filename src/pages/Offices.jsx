@@ -101,7 +101,7 @@ export default function Offices() {
           <>
             {canEdit && <label className="btn primary">Upload Excel / CSV<input type="file" accept=".xlsx,.csv" hidden onChange={onFile} /></label>}
             {canEdit && <button className="btn c-teal" onClick={downloadTemplate}>Download template</button>}
-            {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stationText: '' })}>Add office</button>}
+            {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stations: [] })}>Add office</button>}
             {!canEdit && <span className="pill ok" style={{ alignSelf: 'center' }}>View only</span>}
             <button className="btn c-green" onClick={() => writeWorkbook(`Office_Details_${division?.slug}.xlsx`, [{ sheet: 'Office_Details', rows: exportRows(offices) }]).catch(fail)}>Export</button>
           </>
@@ -154,9 +154,11 @@ export default function Offices() {
                     <td>{o.head_office_name}</td><td>{o.office_pincode}</td>
                     <td>{o.office_incharge_designation}{o.office_incharge_name ? ` – ${o.office_incharge_name}` : ''}</td>
                     <td>{o.office_incharge_mobile && <a href={`tel:${o.office_incharge_mobile}`}>{o.office_incharge_mobile}</a>}</td>
-                    <td>{(stationsOf[o.id] || []).map((s) => s.station_id).join(', ')}</td>
+                    <td>{(stationsOf[o.id] || []).map((s, i) => (
+                      <span key={s.id}>{i > 0 && ', '}{s.active ? s.station_id : <span className="muted" title="Inactive station">{s.station_id} (inactive)</span>}</span>
+                    ))}</td>
                     <td className="right nowrap">{canEdit && <>
-                      <button className="btn sm" onClick={() => setEditing({ ...o, stationText: (stationsOf[o.id] || []).map((s) => s.station_id).join(', ') })}>Edit</button>{' '}
+                      <button className="btn sm" onClick={() => setEditing({ ...o, stations: stationsOf[o.id] || [] })}>Edit</button>{' '}
                       <button className="btn sm danger" onClick={() => remove(o)}>Delete</button>
                     </>}</td>
                   </tr>
@@ -184,7 +186,17 @@ const NOTES = {
 
 function OfficeForm({ office, subs, divisionId, onSaved, onCancel, onErr }) {
   const [o, setO] = useState(office)
+  const [stationList, setStationList] = useState(() => (office.stations || []).map((s) => ({ station_id: s.station_id, active: s.active })))
+  const [newStation, setNewStation] = useState('')
   const [busy, setBusy] = useState(false)
+  const addStation = () => {
+    const ids = newStation.split(/[,;/\s]/).map((s) => s.trim()).filter(Boolean)
+    const fresh = ids.filter((id, i) => ids.indexOf(id) === i && !stationList.some((s) => s.station_id === id))
+    if (ids.length && !fresh.length) return onErr(`Station ID ${ids.join(', ')} is already in the list`)
+    setStationList([...stationList, ...fresh.map((station_id) => ({ station_id, active: true }))])
+    setNewStation('')
+  }
+  const setStation = (i, patch) => setStationList(stationList.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const set = (k) => (e) => setO({ ...o, [k]: k === 'active' ? e.target.checked : e.target.value })
   const fields = OFFICE_COLUMNS.filter((c) => !c.virtual)
 
@@ -198,19 +210,29 @@ function OfficeForm({ office, subs, divisionId, onSaved, onCancel, onErr }) {
         ? await supabase.from('offices').update({ ...row, active: o.active }).eq('id', o.id).select('id').single()
         : await supabase.from('offices').insert({ ...row, active: o.active, division_id: divisionId }).select('id').single()
       if (error) throw (/duplicate/.test(error.message) ? new Error('An office with this Office_Apt_ID already exists') : error)
-      // Sync Aadhaar stations with the text box.
-      const wanted = [...new Set(String(o.stationText || '').split(/[,;/]/).map((s) => s.trim()).filter(Boolean))]
-      const { data: cur } = await supabase.from('aadhar_stations').select('id, station_id').eq('office_ref', data.id)
-      const removeIds = (cur || []).filter((s) => !wanted.includes(s.station_id)).map((s) => s.id)
-      if (removeIds.length) {
-        if (!window.confirm(`Remove Aadhaar station(s) ${(cur || []).filter((s) => removeIds.includes(s.id)).map((s) => s.station_id).join(', ')}? Their Aadhaar entries will be deleted.`)) { setBusy(false); return }
-        const { error: dErr } = await supabase.from('aadhar_stations').delete().in('id', removeIds)
+      // Sync Aadhaar stations with the list: removed ones are deleted, the rest keep or change their Active tick.
+      // A Station ID typed but not yet added is saved too.
+      const typed = newStation.split(/[,;/\s]/).map((s) => s.trim()).filter((id) => id && !stationList.some((s) => s.station_id === id))
+      const wanted = [...stationList, ...[...new Set(typed)].map((station_id) => ({ station_id, active: true }))]
+      const { data: cur, error: cErr } = await supabase.from('aadhar_stations').select('id, station_id, active').eq('office_ref', data.id)
+      if (cErr) throw cErr
+      const removed = (cur || []).filter((s) => !wanted.some((w) => w.station_id === s.station_id))
+      if (removed.length) {
+        if (!window.confirm(`Remove Aadhaar station(s) ${removed.map((s) => s.station_id).join(', ')}? Their Aadhaar entries will be deleted.\n\nTo keep the records, untick "Active" instead.`)) { setBusy(false); return }
+        const { error: dErr } = await supabase.from('aadhar_stations').delete().in('id', removed.map((s) => s.id))
         if (dErr) throw dErr
       }
-      const add = wanted.filter((w) => !(cur || []).some((s) => s.station_id === w))
+      for (const w of wanted) {
+        const c = (cur || []).find((s) => s.station_id === w.station_id)
+        if (c && c.active !== w.active) {
+          const { error: uErr } = await supabase.from('aadhar_stations').update({ active: w.active }).eq('id', c.id)
+          if (uErr) throw uErr
+        }
+      }
+      const add = wanted.filter((w) => !(cur || []).some((s) => s.station_id === w.station_id))
       if (add.length) {
-        const { error: aErr } = await supabase.from('aadhar_stations').insert(add.map((s) => ({ division_id: divisionId, office_ref: data.id, station_id: s })))
-        if (aErr) throw aErr
+        const { error: aErr } = await supabase.from('aadhar_stations').insert(add.map((s) => ({ division_id: divisionId, office_ref: data.id, station_id: s.station_id, active: s.active })))
+        if (aErr) throw (/duplicate/.test(aErr.message) ? new Error('This Station ID is already added to this office') : aErr)
       }
       onSaved()
     } catch (err) { onErr(err) } finally { setBusy(false) }
@@ -228,12 +250,31 @@ function OfficeForm({ office, subs, divisionId, onSaved, onCancel, onErr }) {
               : <input value={o[c.key] ?? ''} onChange={set(c.key)} list={c.key === 'sub_division' ? 'subs' : undefined} required={c.required} />}
           </div>
         ))}
-        <div className="field">
-          <label>Aadhaar Station ID(s)</label>
-          <input value={o.stationText} onChange={set('stationText')} placeholder="Blank if no Aadhaar centre" />
-        </div>
       </div>
       <datalist id="subs">{subs.map((s) => <option key={s} value={s} />)}</datalist>
+      <div className="field" style={{ marginTop: 6 }}>
+        <label>Aadhaar Station IDs</label>
+        <p className="muted small" style={{ margin: '0 0 6px' }}>When a kit is replaced, add the new Station ID and untick "Active" on the old one. Its entries and UIDAI counts stay with this office.</p>
+        {stationList.length > 0 && (
+          <div className="table-wrap" style={{ maxWidth: 460 }}>
+            <table>
+              <thead><tr><th>Station ID</th><th>Active</th><th></th></tr></thead>
+              <tbody>{stationList.map((s, i) => (
+                <tr key={s.station_id} className={s.active ? '' : 'dim'}>
+                  <td><b>{s.station_id}</b>{!s.active && <span className="muted small"> (inactive)</span>}</td>
+                  <td><label className="check"><input type="checkbox" checked={s.active} onChange={(e) => setStation(i, { active: e.target.checked })} /> {s.active ? 'Active' : 'Inactive'}</label></td>
+                  <td className="right"><button type="button" className="btn sm danger" onClick={() => setStationList(stationList.filter((_, j) => j !== i))}>Remove</button></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        <div className="row gap" style={{ marginTop: 6, maxWidth: 460 }}>
+          <input className="grow" value={newStation} onChange={(e) => setNewStation(e.target.value)} placeholder={stationList.length ? 'New Station ID' : 'Blank if no Aadhaar centre'}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addStation() } }} />
+          <button type="button" className="btn" onClick={addStation} disabled={!newStation.trim()}>Add station</button>
+        </div>
+      </div>
       <label className="check"><input type="checkbox" checked={o.active} onChange={set('active')} /> Active</label>
       <div className="row gap" style={{ marginTop: 10 }}>
         <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : 'Save'}</button>
