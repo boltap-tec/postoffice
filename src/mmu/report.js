@@ -72,7 +72,8 @@ export function masterFromOffices(rows, divisionName) {
   }
 }
 
-// The five daily files. Each is recognised from its file name.
+// The five daily files (any of them is enough for a report). Recognised from the file name;
+// D+0 files from their contents, see assignFile.
 export const INPUTS = [
   { key: 'parcel', label: 'PARCEL D+0', match: /parcel/i },
   { key: 'speed', label: 'SPEED D+0', match: /speed/i },
@@ -81,6 +82,40 @@ export const INPUTS = [
   { key: 'letter', label: 'Letter box', match: /letter/i },
 ]
 export const guessInput = (name) => INPUTS.find((i) => i.match.test(name))?.key
+
+// D+0 rows (Delivery Transit Analysis) are told apart by Product Category:
+// "Parcel" / "Speed Parcel" are parcels, "Speed Letter" etc. are speed documents.
+export const isTransit = (rows) => !!rows.length && col(rows[0], 'D0 Delivered') !== undefined
+export function splitTransit(rows) {
+  const out = { parcel: [], speed: [], other: [] }
+  for (const r of rows) {
+    const cat = String(col(r, 'Product Category') ?? '')
+    out[/parcel/i.test(cat) ? 'parcel' : /speed/i.test(cat) ? 'speed' : 'other'].push(r)
+  }
+  return out
+}
+
+// Decides which report(s) an uploaded file fills. want: 'both' (speed + parcel together),
+// an INPUTS key (Choose button) or undefined (dropped: contents first, then file name).
+// Returns { parts: { key: rows }, split, left: rows of other products left out }.
+export function assignFile(name, rows, want) {
+  if (!rows.length) throw new Error('the file has no rows')
+  const transit = isTransit(rows)
+  if (want === 'both' && !transit) throw new Error('not a D+0 file (no "D0 Delivered" column)')
+  if (transit && (!want || want === 'both' || want === 'parcel' || want === 'speed')) {
+    const s = splitTransit(rows)
+    const kinds = ['parcel', 'speed'].filter((k) => s[k].length)
+    if (want === 'both' && !kinds.length) throw new Error('cannot split it — Product Category does not say Speed or Parcel')
+    if (want !== 'both' && want && kinds.length && !kinds.includes(want)) throw new Error(`it has only ${kinds[0]} rows, no ${want} rows`)
+    if (kinds.length === 2) {
+      const keys = want === 'parcel' || want === 'speed' ? [want] : kinds
+      return { parts: Object.fromEntries(keys.map((k) => [k, s[k]])), split: true, left: s.other }
+    }
+    if (kinds.length === 1) return { parts: { [kinds[0]]: rows }, split: false, left: [] }
+  }
+  const key = want || guessInput(name)
+  return { parts: key ? { [key]: rows } : {}, split: false, left: [] }
+}
 
 const T_PARCEL = 'Delivery Transit Analysis- All Parcels'
 const T_SPEED = 'Delivery Transit Analysis- Speed Documents'
@@ -112,18 +147,26 @@ function transit(rows, master) {
     })
 }
 
-// Returns { title: { h1, h2, req, d } } in report order.
+// Returns { title: { key, h1, h2, req, d } } in report order, only for the files given.
 export function buildTables(files, master) {
+  const defs = [
+    [T_PARCEL, 'parcel', 'Received', 'Del+Red+Rts', 95, (rows) => transit(rows, master)],
+    [T_SPEED, 'speed', 'Received', 'Del+Red+Rts', 95, (rows) => transit(rows, master)],
+    [T_DSS, 'dss', 'PDMS', 'DSS', 100,
+      (rows) => attach(rows, 'office_id', master, 'office_name', 'total_pdm_art_count', (r) => num(col(r, 'total_dss_art_count')))],
+    [T_COD, 'cod', 'COD del.', 'Digital trnx.', 90,
+      (rows) => attach(rows, 'Office ID', master, 'Office Name', 'Total COD Count', (r) => num(col(r, 'COD Digital Count')))],
+    [T_LB, 'letter', 'Total LB', 'updated LB', 100,
+      (rows) => attach(rows, 'office-id', master, 'office-name', 'total-letterboxes', (r) => num(col(r, 'total-cleared')))],
+  ]
   const t = {}
-  t[T_PARCEL] = { h1: 'Received', h2: 'Del+Red+Rts', req: 95, d: transit(files.parcel, master) }
-  t[T_SPEED] = { h1: 'Received', h2: 'Del+Red+Rts', req: 95, d: transit(files.speed, master) }
-  t[T_DSS] = { h1: 'PDMS', h2: 'DSS', req: 100,
-    d: attach(files.dss, 'office_id', master, 'office_name', 'total_pdm_art_count', (r) => num(col(r, 'total_dss_art_count'))) }
-  t[T_COD] = { h1: 'COD del.', h2: 'Digital trnx.', req: 90,
-    d: attach(files.cod, 'Office ID', master, 'Office Name', 'Total COD Count', (r) => num(col(r, 'COD Digital Count'))) }
-  t[T_LB] = { h1: 'Total LB', h2: 'updated LB', req: 100,
-    d: attach(files.letter, 'office-id', master, 'office-name', 'total-letterboxes', (r) => num(col(r, 'total-cleared'))) }
-  for (const [k, v] of Object.entries(t)) if (!v.d.length) throw new Error(`"${k}": no rows matched the master office list — check the file`)
+  for (const [title, key, h1, h2, req, read] of defs) {
+    if (!files[key]) continue
+    const d = read(files[key])
+    if (!d.length) throw new Error(`"${title}": no rows matched the master office list — check the file`)
+    t[title] = { key, h1, h2, req, d }
+  }
+  if (!Object.keys(t).length) throw new Error('Add at least one file')
   return t
 }
 
@@ -182,25 +225,25 @@ const row = (vals, fills, colors, bold = false) =>
 // A "block" is one titled table. The same blocks are drawn on screen, in Excel and in the PNG.
 // { title, heads, rows, theme, bar (column with data bar | null), pct (Set of 0.00 columns) }
 
-function summaryBlocks(tables, subdivs, divShort) {
-  return Object.entries(tables).map(([title, { h1, h2, req, d }]) => {
+function summaryBlocks(tables, subdivs, divShort, dated) {
+  return Object.entries(tables).map(([title, { key, h1, h2, req, d }]) => {
     let g = bySubdiv(d, subdivs, ['A', 'B']).map((r) => ({ ...r, P: pct(r.A, r.B) }))
     g = sortBy(g, ['P', -1])
     const lo = Math.min(...g.map((r) => r.P)), hi = Math.max(...g.map((r) => r.P))
     const rows = g.map((r, k) => row([r.SubDiv, r.A, r.B, r.P], [...Array(3).fill(ZEBRA[k % 2]), scaleColor(r.P, lo, hi)]))
     const ta = g.reduce((s, r) => s + r.A, 0), tb = g.reduce((s, r) => s + r.B, 0)
     rows.push(row([divShort, ta, tb, pct(ta, tb)], Array(4).fill(GOLD), Array(4).fill(NAVY), true))
-    return { title, heads: ['Name of the Sub Division', h1, h2, `Rq ${req}%`], rows, theme: TH_SECTION, bar: null, pct: new Set([3]) }
+    return { title: dated(title, key), heads: ['Name of the Sub Division', h1, h2, `Rq ${req}%`], rows, theme: TH_SECTION, bar: null, pct: new Set([3]) }
   })
 }
 
-function officeBlocks(tables) {
-  const names = ['Parcel', 'Speed', 'DSS', 'COD', 'Letter Box']
-  return Object.entries(tables).map(([title, { h1, h2, req, d }], i) => {
+function officeBlocks(tables, dated) {
+  const names = { parcel: 'Parcel', speed: 'Speed', dss: 'DSS', cod: 'COD', letter: 'Letter Box' }
+  return Object.entries(tables).map(([title, { key, h1, h2, req, d }]) => {
     let g = groupSum(d, ['SubDiv', 'Office'], ['A', 'B']).map((r) => ({ ...r, P: pct(r.A, r.B) }))
     g = sortBy(g, ['P', 1], ['SubDiv', 1], ['Office', 1])
     const rows = g.map((r) => row([r.SubDiv, r.Office, r.A, r.B, r.P], [null, null, null, null, r.P < req ? LOW : null]))
-    return { sheet: `${names[i]} Office-wise`, block: { title: `${title} - Office wise`, heads: ['Sub Division', 'Office', h1, h2, `Rq ${req}%`],
+    return { sheet: `${names[key]} Office-wise`, block: { title: dated(`${title} - Office wise`, key), heads: ['Sub Division', 'Office', h1, h2, `Rq ${req}%`],
       rows, theme: { title: NAVY, head: LIGHT, headText: NAVY }, bar: null, pct: new Set([4]) } }
   })
 }
@@ -282,69 +325,89 @@ const fmt = (d, sep) => d.split('-').reverse().join(sep) // yyyy-mm-dd -> dd-mm-
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const fmtLong = (d) => { const [y, m, day] = d.split('-'); return `${day}-${MON[+m - 1]}-${y}` }
 
+// Different dates (yyyy-mm-dd) among the given ones, oldest first.
+export const uniqueDates = (list) => [...new Set(list)].sort()
+function dateText(list, one) {
+  const u = uniqueDates(list).map(one)
+  return u.length < 3 ? u.join(' & ') : `Mixed dates ${u[0]} to ${u[u.length - 1]}`
+}
+
+// files: { key: rows } for the files on hand (any of INPUTS), dates: { key: yyyy-mm-dd }.
 // Returns a list of outputs. Each has blocks (for screen + PNG) and xlsx sheets (or null).
-export function buildReport(files, master, isoDate) {
+// Outputs that need a missing file are left out. When the dates differ, every table shows its own date.
+export function buildReport(files, master, dates) {
   const tables = buildTables(files, master)
   const subdivs = [...new Set(Object.values(master.offices).map((o) => o[0]))].sort()
   const division = master.division
   const divShort = division.replace(/ Division$/i, '').toUpperCase() + ' DIV'
-  const day = fmt(isoDate, '-'), dt = fmt(isoDate, '.'), long = fmtLong(isoDate)
-  const parts = [['SPEED DOC', 'Speed', 'Speed Post', T_SPEED], ['PARCEL', 'Parcel', 'Parcel', T_PARCEL]]
+  const keys = Object.values(tables).map((t) => t.key)
+  const mixed = uniqueDates(keys.map((k) => dates[k])).length > 1
+  const dt = (key) => fmt(dates[key], '.')
+  const dated = (title, key) => (mixed ? `${title} (${dt(key)})` : title)
+  const day = (ks) => dateText(ks.map((k) => dates[k]), (d) => fmt(d, '-'))
+  const long = (ks) => dateText(ks.map((k) => dates[k]), fmtLong)
+  const parts = [
+    { key: 'speed', label: 'SPEED DOC', short: 'Speed', name: 'Speed Post', table: tables[T_SPEED] },
+    { key: 'parcel', label: 'PARCEL', short: 'Parcel', name: 'Parcel', table: tables[T_PARCEL] },
+  ].filter((p) => p.table)
+  const partKeys = parts.map((p) => p.key)
 
-  const summary = summaryBlocks(tables, subdivs, divShort)
-  const offices = officeBlocks(tables)
-  const d0 = parts.map(([label, short, , key]) => {
-    const d = tables[key].d
-    return {
-      label, short,
-      d0: [[true, 'AT BO', TH_BO], [false, 'EX BO', TH_EXBO]].map(([bo, where, th]) => ({
-        title: `D+0 ANALYSIS FOR ${label} ${where} DT ${dt}`, heads: D0_HEADS, rows: d0Rows(d0Table(d, subdivs, bo), divShort),
-        theme: th, bar: null, pct: new Set([3, 5, 7, 8]) })),
-      top: [topBlock(d, 'Ret', 'RETURN', label, dt, TH_RTN, RTN_TEXT), topBlock(d, 'Red', 'REDIRECTION', label, dt, TH_RED, REDIR_TEXT)],
-    }
+  const summary = summaryBlocks(tables, subdivs, divShort, dated)
+  const offices = officeBlocks(tables, dated)
+  const d0 = parts.map(({ key, label, short, table: { d } }) => ({
+    key, label, short,
+    d0: [[true, 'AT BO', TH_BO], [false, 'EX BO', TH_EXBO]].map(([bo, where, th]) => ({
+      title: `D+0 ANALYSIS FOR ${label} ${where} DT ${dt(key)}`, heads: D0_HEADS, rows: d0Rows(d0Table(d, subdivs, bo), divShort),
+      theme: th, bar: null, pct: new Set([3, 5, 7, 8]) })),
+    top: [topBlock(d, 'Ret', 'RETURN', label, dt(key), TH_RTN, RTN_TEXT), topBlock(d, 'Red', 'REDIRECTION', label, dt(key), TH_RED, REDIR_TEXT)],
+  }))
+  const bottoms = parts.map((p) => {
+    const block = bottomBlock(p.name, p.table.d)
+    return { ...p, block: { ...block, title: dated(block.title, p.key) } }
   })
-  const bottomBlocks = [bottomBlock('Speed Post', tables[T_SPEED].d), bottomBlock('Parcel', tables[T_PARCEL].d)]
+  const bottomBlocks = bottoms.map((b) => b.block)
 
   const dp = []
-  for (const [label, , , key] of parts) for (const [bo, where, th] of [[true, 'AT BO', TH_BO], [false, 'EX BO', TH_EXBO]])
-    dp.push({ title: `D+0 ANALYSIS FOR ${label} ${where} ${dt}`, heads: DP_HEADS, rows: dpRows(d0Table(tables[key].d, subdivs, bo), divShort),
+  for (const { key, label, table } of parts) for (const [bo, where, th] of [[true, 'AT BO', TH_BO], [false, 'EX BO', TH_EXBO]])
+    dp.push({ title: `D+0 ANALYSIS FOR ${label} ${where} ${dt(key)}`, heads: DP_HEADS, rows: dpRows(d0Table(table.d, subdivs, bo), divShort),
       theme: th, bar: null, pct: new Set([3, 5, 7, 8]) })
   const small = [DP_WIDTHS.reduce((a, b) => a + b) - 3 * 420, 420, 420, 420]
-  for (const [key, th] of DP_OTHER) {
-    const { h1, h2, req, d } = tables[key]
+  for (const [title, th] of DP_OTHER) {
+    if (!tables[title]) continue
+    const { key, h1, h2, req, d } = tables[title]
     const g = sortBy(bySubdiv(d, subdivs, ['A', 'B']).map((r) => ({ ...r, P: pct(r.A, r.B) })), ['P', -1])
     const rows = g.map((r, k) => { const ok = r.P >= req
       return row([r.SubDiv, r.A, r.B, r.P], [...Array(3).fill(ZEBRA[k % 2]), ok ? GOOD_FILL : BAD_FILL], [NAVY, null, null, ok ? GOOD_TEXT : BAD_TEXT]) })
     const ta = g.reduce((s, r) => s + r.A, 0), tb = g.reduce((s, r) => s + r.B, 0), tp = pct(ta, tb)
     rows.push(row([divShort, ta, tb, tp], Array(4).fill(GOLD), [NAVY, NAVY, NAVY, tp >= req ? GOOD_TEXT : BAD_TEXT], true))
-    dp.push({ title: key, heads: ['Name of the Sub Division', h1, h2, `Rq ${req}%`], rows, theme: th, bar: null, pct: new Set([3]), widths: small })
+    dp.push({ title: dated(title, key), heads: ['Name of the Sub Division', h1, h2, `Rq ${req}%`], rows, theme: th, bar: null, pct: new Set([3]), widths: small })
   }
 
   const D0_XW = [26, 11, 13, 15, 14, 16, 13, 15, 13], TOP_XW = [6, 30, 24, 11, 15, 16]
   const out = [
-    { id: 'mmu', name: `MMU Report ${day}`, subtitle: `Daily Performance Report  |  ${long}`, blocks: summary,
+    { id: 'mmu', name: `MMU Report ${day(keys)}`, subtitle: `Daily Performance Report  |  ${long(keys)}`, blocks: summary,
       widths: [440, 190, 220, 170],
       xlsx: [
-        { sheet: 'MMU Report', title: `MMU ${division} - ${long}`, blocks: summary, widths: [30, 11, 13, 10] },
+        { sheet: 'MMU Report', title: `MMU ${division} - ${long(keys)}`, blocks: summary, widths: [30, 11, 13, 10] },
         ...offices.map((o) => ({ sheet: o.sheet, blocks: [o.block], widths: [24, 30, 11, 13, 10], sticky: 2 })),
         ...d0.flatMap((p) => [
           { sheet: `${p.short} D0 Analysis`, blocks: p.d0, widths: D0_XW, gap: 2 },
           { sheet: `${p.short} Top 15 Rtn-Redir`, blocks: p.top, widths: TOP_XW, gap: 2 }]),
       ] },
-    { id: 'bottom', name: `Bottom 15 Offices ${day}`, blocks: bottomBlocks, png: false,
-      xlsx: [{ sheet: 'Bottom 15', title: `MMU ${division} - Bottom 15 Offices - ${long}`, blocks: bottomBlocks, widths: [6, 28, 22, 10, 13, 9, 9] }] },
-    ...bottomBlocks.map((b, i) => ({ id: `bottom${i}`, name: `Bottom 15 ${['Speed Post', 'Parcel'][i]} ${day}`, blocks: [b], screen: false,
-      subtitle: `${['Speed Post', 'Parcel'][i]} - Bottom 15 Offices  |  ${long}`, widths: [80, 440, 330, 150, 180, 140, 130],
+    ...(bottoms.length ? [{ id: 'bottom', name: `Bottom 15 Offices ${day(partKeys)}`, blocks: bottomBlocks, png: false,
+      xlsx: [{ sheet: 'Bottom 15', title: `MMU ${division} - Bottom 15 Offices - ${long(partKeys)}`, blocks: bottomBlocks, widths: [6, 28, 22, 10, 13, 9, 9] }] }] : []),
+    ...bottoms.map((b) => ({ id: `bottom${b.short}`, name: `Bottom 15 ${b.name} ${day([b.key])}`, blocks: [b.block], screen: false,
+      subtitle: `${b.name} - Bottom 15 Offices  |  ${long([b.key])}`, widths: [80, 440, 330, 150, 180, 140, 130],
       foot: '% = (D0 Delivered + Redirected + Returned) / Received x 100' })),
-    { id: 'dp', name: `Delivery Performance ${day}`, subtitle: `Delivery Performance  |  ${long}`, blocks: dp, widths: DP_WIDTHS,
-      foot: 'Green = target met, Red = target not met  |  BO = Branch Offices, EX BO = all other offices',
+    { id: 'dp', name: `Delivery Performance ${day(keys)}`, subtitle: `Delivery Performance  |  ${long(keys)}`, blocks: dp, widths: DP_WIDTHS,
+      foot: `Green = target met, Red = target not met${parts.length ? '  |  BO = Branch Offices, EX BO = all other offices' : ''}`,
       xlsx: [{ sheet: 'Delivery Performance', blocks: dp, widths: [26, 11, 13, 15, 14, 19, 13, 18, 18], gap: 2 }] },
     ...d0.flatMap((p) => [
-      { id: `d0${p.short}`, name: `D0 Analysis ${p.short} ${day}`, subtitle: `D+0 Analysis - ${p.short === 'Speed' ? 'Speed Doc' : 'Parcel'}  |  ${long}`,
+      { id: `d0${p.short}`, name: `D0 Analysis ${p.short} ${day([p.key])}`, subtitle: `D+0 Analysis - ${p.short === 'Speed' ? 'Speed Doc' : 'Parcel'}  |  ${long([p.key])}`,
         blocks: p.d0, widths: [330, 130, 170, 190, 175, 200, 165, 190, 170],
         foot: 'BO = Branch Offices only  |  EX BO = all other offices (HO / SO etc.)  |  D0(D+R+R)% = (Delivered + Redirected + Returned) / Received' },
-      { id: `top${p.short}`, name: `Top 15 Return Redirection ${p.short} ${day}`,
-        subtitle: `Top 15 Return & Redirection - ${p.short === 'Speed' ? 'Speed Doc' : 'Parcel'}  |  ${long}`,
+      { id: `top${p.short}`, name: `Top 15 Return Redirection ${p.short} ${day([p.key])}`,
+        subtitle: `Top 15 Return & Redirection - ${p.short === 'Speed' ? 'Speed Doc' : 'Parcel'}  |  ${long([p.key])}`,
         blocks: p.top, widths: [80, 360, 290, 140, 200, 210], foot: 'All offices (BO + EX BO)  |  ranked by number of articles' }]),
   ]
   return { division, outputs: out }

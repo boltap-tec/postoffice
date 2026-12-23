@@ -5,7 +5,7 @@ import { useActiveDivision } from '../hooks'
 import { fetchAll, todayIST, errMsg } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
-import { INPUTS, guessInput, readTable, masterFromOffices, buildReport } from '../mmu/report'
+import { INPUTS, assignFile, uniqueDates, readTable, masterFromOffices, buildReport } from '../mmu/report'
 import { canShareFiles, shareFiles, inApp } from '../share'
 import { drawPoster, canvasBlob, xlsxBlob, saveBlob } from '../mmu/render'
 
@@ -18,8 +18,8 @@ export default function MmuReport() {
   const ctx = useActiveDivision()
   const [master, setMaster] = useState(null)
   const [masterState, setMasterState] = useState('idle') // idle | loading | ready | empty
-  const [files, setFiles] = useState({}) // key -> File
-  const [date, setDate] = useState(todayIST())
+  const [files, setFiles] = useState({}) // key -> { name, rows, split }
+  const [dates, setDates] = useState(() => Object.fromEntries(INPUTS.map((i) => [i.key, todayIST()]))) // key -> yyyy-mm-dd
   const [report, setReport] = useState(null)
   const [busy, setBusy] = useState(false)
   const [toast, setToast] = useState(null)
@@ -48,31 +48,46 @@ export default function MmuReport() {
     return { subs: Object.entries(subs).sort(), bo }
   }, [master])
 
-  const addFiles = (list, forced) => {
-    const next = { ...files }
-    const unknown = []
+  // want: undefined (dropped), 'both' (speed + parcel in one file) or an INPUTS key
+  const addFiles = async (list, want) => {
+    if (!list.length) return
+    setBusy(true); setReport(null)
+    const add = {}, problems = [], notes = []
     for (const f of list) {
-      const k = forced || guessInput(f.name)
-      if (k) next[k] = f; else unknown.push(f.name)
+      try {
+        const { parts, split, left } = assignFile(f.name, await readTable(f), want)
+        const keys = Object.keys(parts)
+        if (!keys.length) { problems.push(`${f.name}: not recognised — use the Choose button for that report`); continue }
+        for (const k of keys) add[k] = { name: f.name, rows: parts[k], split }
+        if (want === 'both' && keys.length === 1) problems.push(`${f.name}: only ${keys[0]} rows found in it`)
+        if (left.length) notes.push(`${f.name}: ${left.length} row(s) of other products left out`)
+      } catch (e) { problems.push(`${f.name}: ${errMsg(e)}`) }
     }
-    setFiles(next); setReport(null)
-    if (unknown.length) setToast({ type: 'err', text: `Not recognised: ${unknown.join(', ')} — use the Choose button for that report` })
+    setFiles((cur) => ({ ...cur, ...add }))
+    setBusy(false)
+    if (problems.length || notes.length) setToast({ type: problems.length ? 'err' : undefined, text: [...problems, ...notes].join(' · ') })
+  }
+  const removeFile = (key) => {
+    setFiles((cur) => { const next = { ...cur }; delete next[key]; return next })
+    setReport(null)
+  }
+  const setDate = (keys, value) => {
+    setDates((cur) => ({ ...cur, ...Object.fromEntries(keys.map((k) => [k, value])) }))
+    setReport(null)
   }
 
+  const have = INPUTS.filter((i) => files[i.key])
   const missing = INPUTS.filter((i) => !files[i.key])
-  const ready = masterState === 'ready' && !missing.length && date
+  const noDate = have.filter((i) => !dates[i.key])
+  const ready = masterState === 'ready' && have.length > 0 && !noDate.length
+  const differ = !noDate.length && uniqueDates(have.map((i) => dates[i.key])).length > 1
+  const allDates = uniqueDates(INPUTS.map((i) => dates[i.key]))
 
-  const generate = async () => {
-    setBusy(true); setReport(null)
+  const generate = () => {
     try {
-      const data = {}
-      for (const i of INPUTS) {
-        try { data[i.key] = await readTable(files[i.key]) } catch (e) { throw new Error(`${i.label}: ${errMsg(e)}`) }
-      }
-      setReport(buildReport(data, master, date))
+      setReport(buildReport(Object.fromEntries(have.map((i) => [i.key, files[i.key].rows])), master, dates))
       setView('mmu')
-    } catch (e) { setToast({ type: 'err', text: errMsg(e) }) }
-    setBusy(false)
+    } catch (e) { setReport(null); setToast({ type: 'err', text: errMsg(e) }) }
   }
 
   return (
@@ -108,34 +123,73 @@ export default function MmuReport() {
         <div className="table-wrap" style={{ marginTop: 10 }}>
           <table>
             <tbody>
-              {INPUTS.map((i) => (
-                <tr key={i.key}>
-                  <td style={{ width: 170 }}><b>{i.label}</b></td>
-                  <td>{files[i.key] ? <span className="pill ok">{files[i.key].name}</span> : <span className="pill bad">missing</span>}</td>
-                  <td className="right">
-                    <label className="btn sm">Choose
-                      <input type="file" accept=".csv,.xls,.xlsx,.htm,.html" hidden onChange={(e) => { addFiles([...e.target.files], i.key); e.target.value = '' }} />
-                    </label>
-                  </td>
-                </tr>
-              ))}
+              <tr>
+                <td style={{ width: '17%' }}><b>SPEED + PARCEL</b></td>
+                <td className="muted small">Both in one file? Choose it here — it is split into Speed and Parcel.</td>
+                <td className="right"><ChooseFile label="Speed + Parcel file" disabled={busy} onFiles={(l) => addFiles(l, 'both')} /></td>
+              </tr>
+              {INPUTS.map((i) => {
+                const f = files[i.key]
+                return (
+                  <tr key={i.key}>
+                    <td><b>{i.label}</b></td>
+                    <td>
+                      <div className="row wrap gap">
+                        <div style={{ flex: '1 1 110px' }}>
+                          {f ? <span className="pill ok">{f.name}</span> : <span className="muted small">Not added</span>}
+                          {f && <span className="muted small"> {f.rows.length} rows{f.split ? ' (split)' : ''}</span>}
+                        </div>
+                        <input type="date" style={{ width: 150 }} aria-label={`${i.label} date`} value={dates[i.key]} onChange={(e) => setDate([i.key], e.target.value)} />
+                      </div>
+                    </td>
+                    <td className="right">
+                      {f && <button className="btn sm" disabled={busy} aria-label={`Remove ${i.label} file`} onClick={() => removeFile(i.key)}>Remove</button>}{' '}
+                      <ChooseFile label={`${i.label} file`} disabled={busy} onFiles={(l) => addFiles(l, i.key)} />
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       </div>
 
-      <div className="card row wrap gap" style={{ alignItems: 'flex-end' }}>
-        <div className="field" style={{ margin: 0 }}>
-          <label>3. Report date</label>
-          <input type="date" value={date} onChange={(e) => { setDate(e.target.value); setReport(null) }} />
+      <div className="card">
+        {differ && (
+          <div className="error warn" role="alert" style={{ marginTop: 0 }}>
+            <b>Warning: the files have different dates.</b>{' '}
+            {have.map((i) => `${i.label}: ${dates[i.key].split('-').reverse().join('-')}`).join(' · ')}.
+            {' '}You can still generate; each table will show its own date.
+          </div>
+        )}
+        <div className="row wrap gap" style={{ alignItems: 'flex-end' }}>
+          <div className="field" style={{ margin: 0 }}>
+            <label htmlFor="mmu-all-date">3. Same date for all</label>
+            <input id="mmu-all-date" type="date" value={allDates.length === 1 ? allDates[0] : ''}
+              onChange={(e) => { if (e.target.value) setDate(INPUTS.map((i) => i.key), e.target.value) }} />
+          </div>
+          <button className="btn primary" disabled={!ready || busy} onClick={generate}>{busy ? 'Reading files…' : 'Generate report'}</button>
+          <span className="muted small">
+            {masterState !== 'ready' ? 'Select a division with Office Details first.'
+              : !have.length ? 'Add at least one file.'
+                : noDate.length ? `Select the date for: ${noDate.map((i) => i.label).join(', ')}`
+                  : missing.length ? `Report will cover ${have.map((i) => i.label).join(', ')} only.` : ''}
+          </span>
         </div>
-        <button className="btn primary" disabled={!ready || busy} onClick={generate}>{busy ? 'Generating…' : 'Generate report'}</button>
-        {!ready && <span className="muted small">{masterState !== 'ready' ? 'Select a division with Office Details first.' : missing.length ? `Missing: ${missing.map((m) => m.label).join(', ')}` : ''}</span>}
       </div>
 
       {report && <Results report={report} view={view} setView={setView} onToast={setToast} />}
       <Toast msg={toast} onClose={() => setToast(null)} />
     </>
+  )
+}
+
+function ChooseFile({ label, disabled, onFiles }) {
+  return (
+    <label className="btn sm" style={disabled ? { opacity: 0.5 } : undefined}>Choose
+      <input type="file" aria-label={label} accept=".csv,.xls,.xlsx,.htm,.html" hidden disabled={disabled}
+        onChange={(e) => { onFiles([...e.target.files]); e.target.value = '' }} />
+    </label>
   )
 }
 
@@ -147,8 +201,8 @@ function DropZone({ onFiles }) {
       onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); onFiles([...e.dataTransfer.files]) }}
       style={{ border: `2px dashed ${over ? 'var(--red)' : '#cfd4dc'}`, borderRadius: 10, padding: 18, textAlign: 'center', cursor: 'pointer', background: over ? '#fff4f6' : '#fafbfc' }}>
-      <b>Drop all 5 files here</b> or click to select them together
-      <div className="muted small">Recognised from the file name: parcel, speed, dss, cod, letter</div>
+      <b>Drop one or more files here</b> or click to select them together
+      <div className="muted small">Recognised from the file name: parcel, speed, dss, cod, letter. A combined speed + parcel file is split automatically.</div>
       <input ref={input} type="file" multiple accept=".csv,.xls,.xlsx,.htm,.html" hidden onChange={(e) => { onFiles([...e.target.files]); e.target.value = '' }} />
     </div>
   )
@@ -200,7 +254,7 @@ function Results({ report, view, setView, onToast }) {
       </div>
 
       <div className="row wrap gap" style={{ marginBottom: 10 }}>
-        {TABS.map(([id, label]) => (
+        {TABS.filter(([id]) => byId[id]).map(([id, label]) => (
           <button key={id} className={`btn sm${view === id ? ' primary' : ''}`} onClick={() => setView(id)}>{label}</button>
         ))}
       </div>
