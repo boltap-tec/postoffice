@@ -1,0 +1,39 @@
+{
+  "name": "spm-tool",
+  "productName": "SPM Tool",
+  "version": "1.0.0",
+  "description": "Half Margin and Interest Posting for sub offices, with offline work and sync",
+  "author": "PO Portal",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --x64 --publish never"
+  },
+  "build": {
+    "appId": "in.postoffice.spmtool",
+    "artifactName": "SPM-Tool-Setup.${ext}",
+    "files": [
+      "main.cjs",
+      "app/**"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "compression": "maximum",
+    "win": {
+      "icon": "icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "deleteAppDataOnUninstall": false
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  }
+}

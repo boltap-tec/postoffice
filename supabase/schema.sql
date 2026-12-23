@@ -322,6 +322,7 @@ create policy modules_write on public.modules for update to authenticated
   using (public.is_superadmin()) with check (public.is_superadmin());
 
 -- Offices and stations are readable by the public division link (names only, no figures).
+-- spm.sql later limits this to each login's own division / office: after running this file again, run spm.sql again.
 drop policy if exists offices_read  on public.offices;
 drop policy if exists offices_write on public.offices;
 create policy offices_read  on public.offices for select using (true);

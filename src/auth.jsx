@@ -20,6 +20,7 @@ export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
   const [access, setAccess] = useState({})
+  const [spmOffice, setSpmOffice] = useState(undefined)
   const [loading, setLoading] = useState(true)
 
   const loadProfile = useCallback(async (s) => {
@@ -28,7 +29,15 @@ export function AuthProvider({ children }) {
       supabase.from('profiles').select('id, mobile, full_name, role, division_id, divisions(id, name, slug)').eq('id', s.user.id).single(),
       supabase.from('module_access').select('module_key, level').eq('user_id', s.user.id),
     ])
-    setAccess(Object.fromEntries((rights || []).map((r) => [r.module_key, r.level])))
+    const levels = Object.fromEntries((rights || []).map((r) => [r.module_key, r.level]))
+    // An SPM belongs to one S.O / H.O: undefined = not an SPM, null = no office chosen yet.
+    let office
+    if (data?.role === 'user' && ['view', 'edit'].includes(levels.spm)) {
+      const { data: link } = await supabase.from('spm_users').select('office_ref').eq('user_id', s.user.id).maybeSingle()
+      office = link?.office_ref || null
+    }
+    setSpmOffice(office)
+    setAccess(levels)
     setProfile(data || null)
   }, [])
 
@@ -73,7 +82,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthCtx.Provider value={{
-      session, profile, loading, isSuper, isDivAdmin, access, levelOf, canView, canEdit, canManageUsers, roleLabel,
+      session, profile, loading, isSuper, isDivAdmin, access, spmOffice, levelOf, canView, canEdit, canManageUsers, roleLabel,
       signIn, signOut, changePassword, reloadProfile: () => loadProfile(session),
     }}>
       {children}

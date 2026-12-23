@@ -1,0 +1,63 @@
+# Builds the SPM Tool (Windows installer for offline Half Margin and Interest Posting)
+# and publishes it at the download link shown in the SPM menu.
+#
+# One-time setup: GitHub repo -> Settings -> Secrets and variables -> Actions -> Variables tab:
+#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_LOGIN_EMAIL_DOMAIN  (same values as in Vercel)
+# Then: Actions tab -> "Build SPM Tool" -> Run workflow.
+# For a new version, raise "version" in desktop/package.json.
+name: Build SPM Tool
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'src/spm/**'
+      - 'src/tool/**'
+      - 'vite.tool.config.js'
+      - '.github/workflows/spm-tool.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  tool:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+      VITE_LOGIN_EMAIL_DOMAIN: ${{ vars.VITE_LOGIN_EMAIL_DOMAIN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the variables are set
+        run: |
+          for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_LOGIN_EMAIL_DOMAIN; do
+            if [ -z "${!v}" ]; then echo "::error::Set repository variable $v (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
+          done
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            desktop/package-lock.json
+
+      - name: Build
+        run: |
+          npm ci
+          npm run tool:web
+          npm --prefix desktop ci
+          npm --prefix desktop run dist
+
+      - name: Publish as "spm-tool" release (stable download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view spm-tool >/dev/null 2>&1 || gh release create spm-tool --title "SPM Tool" --notes "Half Margin and Interest Posting for sub offices. Works offline and syncs with the portal."
+          gh release upload spm-tool desktop/dist/SPM-Tool-Setup.exe --clobber

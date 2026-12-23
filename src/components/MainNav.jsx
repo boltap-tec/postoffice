@@ -20,6 +20,7 @@ const MENU = [
   { to: '/ccc', label: 'Complaints & RTI', icon: 'alert', module: 'ccc' },
   { to: '/booking', label: 'Booking Analysis', icon: 'mail', module: 'booking' },
   { to: '/missent', label: 'Missent', icon: 'route', module: 'missent' },
+  { to: '/spm', label: 'SPM', icon: 'tasks', module: 'spm' },
   { to: '/mmu', label: 'MMU Report', icon: 'truck' },
   { key: 'admin', label: 'Admin', icon: 'users', tone: 'violet', items: [
     { to: '/divisions', label: 'Divisions & Admins', icon: 'office', need: 'super', hint: 'Divisions and their admins' },

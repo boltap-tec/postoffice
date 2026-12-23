@@ -5,6 +5,7 @@ import { useAuth } from '../auth'
 import { fetchAll, errMsg } from '../utils'
 import { readWorkbook, writeWorkbook } from '../excel'
 import { OFFICE_COLUMNS, SAMPLE_ROW, OFFICE_TYPES, parseOfficeRows, importOffices, officeValues } from '../officeTemplate'
+import { ownOffices } from '../spm/offices'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 
@@ -12,7 +13,7 @@ import Toast from '../components/Toast'
 export default function Offices() {
   const ctx = useActiveDivision()
   const { divisionId, division } = ctx
-  const { isSuper, isDivAdmin } = useAuth()
+  const { isSuper, isDivAdmin, spmOffice } = useAuth()
   const canEdit = isSuper || isDivAdmin
   const [offices, setOffices] = useState([])
   const [stations, setStations] = useState([])
@@ -32,9 +33,9 @@ export default function Offices() {
         fetchAll(() => supabase.from('offices').select('*').eq('division_id', divisionId).order('sub_division').order('office_name')),
         fetchAll(() => supabase.from('aadhar_stations').select('id, office_ref, station_id, active').eq('division_id', divisionId).order('station_id')),
       ])
-      setOffices(o); setStations(s)
+      setOffices(ownOffices(o, spmOffice)); setStations(s)
     } catch (e) { fail(e) }
-  }, [divisionId])
+  }, [divisionId, spmOffice])
   useEffect(() => { load() }, [load])
 
   const stationsOf = useMemo(() => {
@@ -101,7 +102,7 @@ export default function Offices() {
           <>
             {canEdit && <label className="btn primary">Upload Excel / CSV<input type="file" accept=".xlsx,.csv" hidden onChange={onFile} /></label>}
             {canEdit && <button className="btn c-teal" onClick={downloadTemplate}>Download template</button>}
-            {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.map((c) => [c.key, ''])), active: true, stations: [] })}>Add office</button>}
+            {canEdit && <button className="btn" onClick={() => setEditing({ ...Object.fromEntries(OFFICE_COLUMNS.filter((c) => !c.bank || offices[0]?.[c.key] !== undefined).map((c) => [c.key, ''])), active: true, stations: [] })}>Add office</button>}
             {!canEdit && <span className="pill ok" style={{ alignSelf: 'center' }}>View only</span>}
             <button className="btn c-green" onClick={() => writeWorkbook(`Office_Details_${division?.slug}.xlsx`, [{ sheet: 'Office_Details', rows: exportRows(offices) }]).catch(fail)}>Export</button>
           </>
@@ -163,7 +164,7 @@ export default function Offices() {
                     </>}</td>
                   </tr>
                 ))}
-                {!shown.length && <tr><td colSpan={11} className="muted center-text">No offices. Download the template, fill it and upload.</td></tr>}
+                {!shown.length && <tr><td colSpan={11} className="muted center-text">{canEdit ? 'No offices. Download the template, fill it and upload.' : spmOffice === null ? 'Your login is not linked to an office yet. Ask the division admin to choose it in Users & Access.' : 'No offices'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -181,6 +182,8 @@ const NOTES = {
   division_name: 'For reference only; offices go into the division you select before uploading',
   latitude: 'Decimal degrees, e.g. 11.234567 (blank if not known). Used by the Map menu',
   longitude: 'Decimal degrees, e.g. 78.881234 (blank if not known)',
+  facility_id: 'For the SPM module: BO and 11 digits, as in the HFTI file. The SPM can also fill it',
+  finacle_name: 'For the SPM module: only when the name of the B.O in Finacle is different',
   aadhar_stations: 'Only for offices with an Aadhaar centre. Two stations: write both separated by comma, e.g. ST001, ST002',
 }
 
@@ -198,7 +201,7 @@ function OfficeForm({ office, subs, divisionId, onSaved, onCancel, onErr }) {
   }
   const setStation = (i, patch) => setStationList(stationList.map((s, j) => (j === i ? { ...s, ...patch } : s)))
   const set = (k) => (e) => setO({ ...o, [k]: k === 'active' ? e.target.checked : e.target.value })
-  const fields = OFFICE_COLUMNS.filter((c) => !c.virtual)
+  const fields = OFFICE_COLUMNS.filter((c) => !c.virtual && !(c.bank && o[c.key] === undefined))
 
   const save = async (e) => {
     e.preventDefault()

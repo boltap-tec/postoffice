@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "cap:config": "node scripts/cap-config.mjs",
     "android:add": "npm run build && npm run cap:config && npx cap add android && node scripts/android-camera.mjs",
-    "android:sync": "npm run build && npm run cap:config && npx cap sync android && node scripts/android-camera.mjs"
+    "android:sync": "npm run build && npm run cap:config && npx cap sync android && node scripts/android-camera.mjs",
+    "tool:web": "vite build --config vite.tool.config.js",
+    "tool:build": "npm run tool:web && npm --prefix desktop install && npm --prefix desktop run dist"
   },
   "dependencies": {
     "@capacitor/app": "^9.0.2",
@@ -26,6 +28,7 @@
     "react-router-dom": "^7.18.8",
     "read-excel-file": "^9.3.29",
     "write-excel-file": "^4.1.17",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zxing-wasm": "^3.1.9"
   },
   "devDependencies": {

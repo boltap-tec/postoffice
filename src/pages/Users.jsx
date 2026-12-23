@@ -4,6 +4,7 @@ import { supabase, adminApi } from '../supabase'
 import { useAuth, LEVEL_LABEL } from '../auth'
 import { useActiveDivision } from '../hooks'
 import { errMsg } from '../utils'
+import { subOffices } from '../spm/offices'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
 import Icon from '../components/Icon'
@@ -18,6 +19,7 @@ export default function Users() {
       <h2>Users &amp; module access</h2>
       <p className="muted small" style={{ marginTop: -6 }}>
         <b>View</b> = can only see the module. <b>Edit</b> = can also add, change and delete. <b>Admin</b> = can also add users and give them View / Edit on that module.
+        For <b>SPM</b>, also choose the office: the login then opens only that S.O and its B.Os.
         Division admins always have full access to every module.
       </p>
       <DivisionPicker ctx={ctx} />
@@ -34,6 +36,8 @@ function DivisionUsers({ divisionId, onToast }) {
   const [modules, setModules] = useState([])
   const [users, setUsers] = useState(null)
   const [rights, setRights] = useState({})
+  const [offices, setOffices] = useState([]) // S.O / H.O list, for the SPM module
+  const [officeOf, setOfficeOf] = useState({})
   const ok = (text) => onToast({ text })
   const fail = (e) => onToast({ type: 'err', text: errMsg(e) })
 
@@ -52,6 +56,11 @@ function DivisionUsers({ divisionId, onToast }) {
     const r = {}
     for (const a of acc || []) (r[a.user_id] ||= {})[a.module_key] = a.level
     setRights(r)
+    if ((mods || []).some((m) => m.enabled && m.key === 'spm')) {
+      const [list, { data: links }] = await Promise.all([subOffices(supabase, divisionId).catch(() => []), ids.length ? supabase.from('spm_users').select('user_id, office_ref').in('user_id', ids) : { data: [] }])
+      setOffices(list)
+      setOfficeOf(Object.fromEntries((links || []).map((l) => [l.user_id, l.office_ref])))
+    }
     setUsers(people || [])
   }, [divisionId])
   useEffect(() => { load() }, [load])
@@ -63,6 +72,13 @@ function DivisionUsers({ divisionId, onToast }) {
     if (error) return fail(/row-level|policy/i.test(error.message) ? 'You are not allowed to change this right' : error)
     setRights((r) => ({ ...r, [u.id]: { ...r[u.id], [m]: level || undefined } }))
     ok(level ? `${u.full_name || u.mobile}: ${LEVEL_LABEL[level]} on ${modules.find((x) => x.key === m)?.name}` : 'Access removed')
+  }
+
+  const setOffice = async (u, office_ref) => {
+    const { error } = await linkOffice(u.id, office_ref)
+    if (error) return fail(error)
+    setOfficeOf((o) => ({ ...o, [u.id]: office_ref }))
+    ok(`${u.full_name || u.mobile}: ${offices.find((o) => o.id === office_ref)?.office_name || 'no office'}`)
   }
 
   const reset = async (u) => {
@@ -81,7 +97,7 @@ function DivisionUsers({ divisionId, onToast }) {
 
   return (
     <>
-      <AddUser modules={modules} giveable={giveable} onDone={load} ok={ok} fail={fail} divisionId={divisionId} />
+      <AddUser offices={offices} modules={modules} giveable={giveable} onDone={load} ok={ok} fail={fail} divisionId={divisionId} />
       <div className="card">
         <h3><Icon name="users" size={18} />Users ({staff.length})</h3>
         <div className="table-wrap">
@@ -110,6 +126,13 @@ function DivisionUsers({ divisionId, onToast }) {
                                 {can.map((l) => <option key={l} value={l}>{LEVEL_LABEL[l]}</option>)}
                               </select>
                             )}
+                          {m.key === 'spm' && (cur === 'view' || cur === 'edit') && (
+                            <div style={{ marginTop: 6 }}>
+                              {locked ? <span className="small">{offices.find((o) => o.id === officeOf[u.id])?.office_name}</span>
+                                : <OfficeSelect offices={offices} value={officeOf[u.id] || ''} onChange={(id) => setOffice(u, id)} label={`SPM office of ${u.full_name || u.mobile}`} />}
+                              {!officeOf[u.id] && <div className="small" style={{ color: 'var(--bad)' }}>Choose the office</div>}
+                            </div>
+                          )}
                         </td>
                       )
                     })}
@@ -147,18 +170,39 @@ function LevelPill({ level }) {
   return <span className={`pill ${level === 'admin' ? 'bad' : level === 'edit' ? 'warn' : 'ok'}`}>{LEVEL_LABEL[level]}</span>
 }
 
-function AddUser({ modules, giveable, onDone, ok, fail, divisionId }) {
-  const blank = { full_name: '', mobile: '', password: '', access: {} }
+// The office whose Half Margin and Interest Posting the login may open.
+const linkOffice = (user_id, office_ref) => (office_ref
+  ? supabase.from('spm_users').upsert({ user_id, office_ref })
+  : supabase.from('spm_users').delete().eq('user_id', user_id))
+
+function OfficeSelect({ offices, value, onChange, label }) {
+  return (
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
+      <option value="">Select office…</option>
+      {offices.map((o) => <option key={o.id} value={o.id}>{o.office_name}</option>)}
+    </select>
+  )
+}
+
+function AddUser({ offices, modules, giveable, onDone, ok, fail, divisionId }) {
+  const blank = { full_name: '', mobile: '', password: '', access: {}, office: '' }
   const [f, setF] = useState(blank)
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: k === 'mobile' ? e.target.value.replace(/\D/g, '') : e.target.value })
+  const needsOffice = ['view', 'edit'].includes(f.access.spm)
   const mine = modules.filter((m) => giveable(m.key).length)
   const submit = async (e) => {
     e.preventDefault()
     if (!Object.values(f.access).some(Boolean)) return fail('Give access to at least one module')
+    if (needsOffice && !f.office) return fail('Choose the SPM office of this user')
     setBusy(true)
     try {
-      await adminApi({ action: 'create', role: 'user', division_id: divisionId, ...f })
+      const { office, ...user } = f
+      const { id } = await adminApi({ action: 'create', role: 'user', division_id: divisionId, ...user })
+      if (needsOffice) {
+        const { error } = await linkOffice(id, office)
+        if (error) { onDone(); throw new Error(`User created, but the office was not saved (${error.message}). Choose it in the list below.`) }
+      }
       ok(`User created. They log in with mobile ${f.mobile} and the password you set.`)
       setF(blank)
       onDone()
@@ -183,6 +227,7 @@ function AddUser({ modules, giveable, onDone, ok, fail, divisionId }) {
             </select>
           </div>
         ))}
+        {needsOffice && <div className="field" style={{ margin: 0 }}><label>SPM office *</label><OfficeSelect offices={offices} value={f.office} onChange={(office) => setF({ ...f, office })} label="SPM office" /></div>}
         <button className="btn primary" disabled={busy}>{busy ? 'Creating…' : 'Create user'}</button>
       </div>
     </form>

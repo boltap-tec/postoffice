@@ -4,6 +4,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { supabase } from '../supabase'
 import { useActiveDivision } from '../hooks'
+import { useAuth } from '../auth'
+import { ownOffices } from '../spm/offices'
 import { fetchAll, errMsg, copyText } from '../utils'
 import DivisionPicker from '../components/DivisionPicker'
 import Toast from '../components/Toast'
@@ -48,6 +50,7 @@ const fmtKm = (d) => (d == null ? '' : d < 1 ? `${Math.round(d * 1000)} m` : `${
 export default function OfficeMap() {
   const ctx = useActiveDivision()
   const { divisionId, division } = ctx
+  const { spmOffice } = useAuth()
   const [offices, setOffices] = useState([])
   const [loading, setLoading] = useState(false)
   const [q, setQ] = useState('')
@@ -76,8 +79,8 @@ export default function OfficeMap() {
     if (!divisionId) { setOffices([]); return }
     setLoading(true)
     fetchAll(() => supabase.from('offices').select('*').eq('division_id', divisionId).eq('active', true).order('office_name'))
-      .then(setOffices).catch((e) => setToast({ type: 'err', text: errMsg(e) })).finally(() => setLoading(false))
-  }, [divisionId])
+      .then((o) => setOffices(ownOffices(o, spmOffice))).catch((e) => setToast({ type: 'err', text: errMsg(e) })).finally(() => setLoading(false))
+  }, [divisionId, spmOffice])
 
   const located = useMemo(() => offices.filter((o) => o.latitude != null && o.longitude != null && (o.latitude || o.longitude)), [offices])
   const missing = offices.length - located.length

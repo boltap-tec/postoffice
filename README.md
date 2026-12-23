@@ -67,6 +67,15 @@ Articles booked and revenue from the booking file (CSV / Excel, one row per offi
 - **Digital payments**: choose the date and the Booking Paymentwise Report (CSV / Excel) to compare cash with digital (QR Scan + SBIPOS / SBIEPAY) by division, sub division and office. The file is only read on the screen; nothing is saved in the database.
 - Setup: run `supabase/booking-analysis.sql` once (after `schema.sql` and `module-access.sql`).
 
+### SPM: Half Margin and Interest Posting
+
+- For sub offices (and head offices with B.Os). In **Users & Access** give **SPM** View / Edit and choose the office: the login opens only that office and its B.Os. Division admins see every office and when its tool last synced.
+- **Import files**: Last Balance report (one per scheme), HFTI file and Long Book. Reports come out B.O wise as PDF or Excel. **Enter arrived passbooks** records passbooks received for interest posting, per financial year.
+- **Who sees which offices** (Office Details, Map): superadmin every division, division admin and users their own division, an SPM only their own S.O / H.O and its B.Os. `supabase/spm.sql` enforces this in the database too.
+- B.Os come from **Office Details** (Sub Office Name). The **Finacle Facility ID** tells which B.O a transaction belongs to; the SPM can fill it under **B.O codes**, where it is suggested from the files.
+- **SPM Tool**: a Windows program for the office computer, downloaded from the SPM menu. It works without internet and syncs automatically or with **Sync now**; the last sync date and time is always shown. When the same entry was changed in both places, the later change is kept.
+- Setup: run `supabase/spm.sql` once (after `schema.sql` and `module-access.sql`). For the tool, set the variables listed in `.github/workflows/spm-tool.yml` and run the **Build SPM Tool** workflow. To build it on a Windows PC instead: `npm run tool:build` (installer in `desktop/dist`).
+
 ### WhatsApp images
 Reports have a **WhatsApp image** button that draws what is on the screen (same dates, filters and sorting) as a picture. A long list becomes more than one image.
 - **Share to WhatsApp** opens the share screen; **Download** saves the PNG; **Copy image** (computer) lets you paste it in WhatsApp Web with Ctrl + V.

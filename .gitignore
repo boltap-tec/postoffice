@@ -9,3 +9,6 @@ capacitor.config.json
 *.log
 supabase/seed-*.sql
 private/
+desktop/app
+desktop/node_modules
+desktop/dist

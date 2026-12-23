@@ -1,6 +1,6 @@
 // ONE common office template for every module (Aadhaar, Stock Branch, ...).
 // Column names match the Office_Details sheet already used in the division.
-import { pick } from './excel'
+import { pick, norm } from './excel'
 import { fetchAll } from './utils'
 
 export const OFFICE_COLUMNS = [
@@ -18,6 +18,9 @@ export const OFFICE_COLUMNS = [
   { key: 'office_incharge_mobile', header: 'Office_Incharge_Mobile', alt: ['Mobile', 'contact_number'] },
   { key: 'latitude', header: 'Latitude', alt: ['Lat'], coord: true },
   { key: 'longitude', header: 'Longitude', alt: ['Long', 'Lng', 'Lon'], coord: true },
+  // Bank codes used by the SPM module. bank: added later by supabase/spm.sql, so only saved when the file or office has them.
+  { key: 'facility_id', header: 'Finacle_Facility_ID', alt: ['Office_Facility_ID', 'BO_Facility_ID'], bank: true },
+  { key: 'finacle_name', header: 'Finacle_Office_Name', alt: ['Office_Finacle_Office_Name'], bank: true },
   { key: 'aadhar_stations', header: 'Aadhaar_Station_ID', alt: ['Station_ID', 'StationID', 'Aadhar_Station_ID'], virtual: true },
 ]
 
@@ -30,7 +33,7 @@ export function toCoord(v) {
 // One office record -> the values saved in the offices table (text trimmed, coordinates as numbers).
 export function officeValues(o) {
   const row = {}
-  for (const c of OFFICE_COLUMNS) if (!c.virtual) row[c.key] = c.coord ? toCoord(o[c.key]) : String(o[c.key] ?? '').trim()
+  for (const c of OFFICE_COLUMNS) if (!c.virtual && !(c.bank && o[c.key] === undefined)) row[c.key] = c.coord ? toCoord(o[c.key]) : String(o[c.key] ?? '').trim()
   return row
 }
 
@@ -39,6 +42,7 @@ export const SAMPLE_ROW = {
   office_pincode: '637411', sub_office_name: 'Semmedu S.O', sub_division: 'Namakkal East Sub Division',
   head_office_name: 'Namakkal H.O', division_name: 'Namakkal', office_incharge_designation: 'BPM',
   office_incharge_name: '', office_incharge_mobile: '9400000000', latitude: '11.219500', longitude: '78.167900', aadhar_stations: '',
+  facility_id: 'BO12345678901', finacle_name: '',
 }
 
 export const OFFICE_TYPES = ['HPO', 'SPO', 'BPO', 'SDO', 'PDN']
@@ -47,10 +51,13 @@ export const OFFICE_TYPES = ['HPO', 'SPO', 'BPO', 'SDO', 'PDN']
 // and all their Aadhaar station IDs are collected (comma separated also allowed).
 export function parseOfficeRows(rows) {
   const byId = new Map()
+  // A file without the bank code columns must not blank the codes already saved.
+  const has = (c) => rows.some((r) => Object.keys(r).some((k) => [c.header, ...c.alt].some((h) => norm(h) === norm(k))))
+  const columns = OFFICE_COLUMNS.filter((c) => !c.bank || has(c))
   let skipped = 0
   for (const r of rows) {
     const rec = {}
-    for (const c of OFFICE_COLUMNS) rec[c.key] = pick(r, c.header, ...c.alt)
+    for (const c of columns) rec[c.key] = pick(r, c.header, ...c.alt)
     if (!rec.office_id || !rec.office_name) { skipped++; continue }
     const stations = rec.aadhar_stations.split(/[,;/]/).map((s) => s.trim()).filter(Boolean)
     const prev = byId.get(rec.office_id)

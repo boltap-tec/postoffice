@@ -38,6 +38,7 @@ const BookingUpload = lazy(() => import('./pages/booking/BookingUpload'))
 const BookingPayments = lazy(() => import('./pages/booking/BookingPayments'))
 const Missent = lazy(() => import('./pages/missent/Missent'))
 const MissentPublic = lazy(() => import('./pages/missent/MissentEntry'))
+const Spm = lazy(() => import('./pages/spm/Spm'))
 const Pincodes = lazy(() => import('./pages/missent/Pincodes'))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
@@ -152,6 +153,7 @@ export default function App() {
         <Route path="/booking/payments" element={<Protected module="booking"><BookingPayments /></Protected>} />
         <Route path="/booking/upload" element={<Protected module="booking" edit><BookingUpload /></Protected>} />
         <Route path="/missent" element={<Protected module="missent"><Missent /></Protected>} />
+        <Route path="/spm" element={<Protected module="spm"><Spm /></Protected>} />
         <Route path="/pincodes" element={<Protected superOnly><Pincodes /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />
