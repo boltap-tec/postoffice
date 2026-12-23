@@ -119,13 +119,12 @@ export function officeListBlock(title, rows, days = 1) {
 export function officeFiguresBlock(title, rows, days) {
   const cells = (x) => [...COUNT_FIELDS.map((f) => x[f.key]), x.total, rupees(x.amount)]
   return {
-    title, empty: 'Nothing to show', cols: ['Office', days === 1 ? 'Status' : '#Days updated', ...COUNT_FIELDS.map((f) => `#${f.short}`), '#Total', '#Amount'],
+    title, empty: 'Nothing to show', cols: ['Office', ...(days === 1 ? ['Status'] : []), ...COUNT_FIELDS.map((f) => `#${f.short}`), '#Total', '#Amount'],
     rows: rows.map((r) => [
       { t: r.office_name, sub: [r.station_id, r.sub_division?.replace(/ sub[ -]?division$/i, '')].filter(Boolean).join(' · ') },
-      days > 1 ? { t: `${r.days} / ${days}`, tone: r.days >= days ? 'ok' : 'bad' } : !r.days ? { t: 'Pending', tone: 'bad' } : r.t.total ? { t: 'Updated', tone: 'ok' } : { t: 'Nil', tone: 'warn' },
-      ...(r.days ? cells(r.t) : []),
+      ...(days > 1 ? cells(r.t) : [!r.days ? { t: 'Pending', tone: 'bad' } : r.t.total ? { t: 'Updated', tone: 'ok' } : { t: 'Nil', tone: 'warn' }, ...(r.days ? cells(r.t) : [])]),
     ]),
-    total: rows.length > 1 ? [`Total, ${rows.length} offices`, '', ...cells(sumEntries(rows.map((r) => r.t)))] : null,
+    total: rows.length > 1 ? [`Total, ${rows.length} offices`, ...(days === 1 ? [''] : []), ...cells(sumEntries(rows.map((r) => r.t)))] : null,
   }
 }
 

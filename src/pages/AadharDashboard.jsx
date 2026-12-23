@@ -155,7 +155,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
   const image = () => ({
     title: filter === 'pending' ? 'Aadhaar: Not Updated' : filter === 'nil' ? 'Aadhaar: Nil Performance' : 'Aadhaar: Office Wise', division: where, sub: [rangeLabel(from, to), q.trim() && `Search: ${q.trim()}`],
     blocks: [
-      { stats: [['Offices', all.offices], [single ? 'Updated' : 'Updated all days', all.full, 'ok'], [single ? 'Not updated' : 'Missed a day', all.missed, 'bad'], ['Nil performance', all.nil, 'warn']] },
+      { stats: [['Offices', all.offices], ['Nil performance', all.nil, 'warn']] },
       filter === 'pending' || filter === 'nil' ? officeListBlock(filterName, shown, filter === 'pending' ? days : 1) : officeFiguresBlock(`Office wise: ${filterName}`, shown, days),
     ],
   })
@@ -187,7 +187,7 @@ function DivisionView({ divisionId, division, from, to, onToast }) {
             <ImageButton build={image} file={`aadhar_${filter}_${division?.slug}_${from}_to_${to}`} disabled={!shown.length} />
             <button className="btn sm c-green" onClick={() => downloadCSV(`aadhar_offices_${division?.slug}_${from}_to_${to}.csv`, shown.map((r) => ({
               From: from, To: to, 'Sub Division': r.sub_division, Office_id: r.office_id, office_name: r.office_name, Station_ID: r.station_id,
-              'Days updated': r.days, 'Days missed': days - r.days, 'Update %': pct(r.days, days), 'Nil performance': r.t.total ? 'No' : 'Yes',
+              'Nil performance': r.t.total ? 'No' : 'Yes',
               'Camp days': r.camps, ...(single ? { Place: r.entry?.entry_place ?? '', 'Camp details': r.entry?.camp_details ?? '', 'Camp address': r.entry?.camp_address ?? '', 'Operator ID': r.entry?.operator_id ?? '' } : {}),
               ...entryColumns(r.t), 'Share of transactions %': pct(r.t.total, grand),
               ...(single ? { 'Updated by': r.entry?.submitted_by ?? '', 'Updated at': r.entry ? fmtTime(r.entry.updated_at) : '' } : {}),

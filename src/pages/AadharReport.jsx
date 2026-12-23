@@ -62,14 +62,14 @@ export default function AadharReport() {
   const image = () => ({
     title: show === 'nil' ? 'Aadhaar: Nil Performance' : show === 'pending' ? 'Aadhaar: Not Updated' : 'Aadhaar Report', division: `${division.name}${sub ? ` / ${sub}` : ''}`, sub: rangeLabel(from, to),
     blocks: [
-      { stats: [['Offices', all.offices], [days === 1 ? 'Not updated' : 'Missed a day', all.missed, 'bad'], ['Nil performance', all.nil, 'warn'], ['Update %', `${all.updPct}%`], ['Transactions', tot.total, 'ok'], ['Amount', rupees(tot.amount), 'ok']] },
+      { stats: [['Offices', all.offices], ['Nil performance', all.nil, 'warn'], ['Transactions', tot.total, 'ok'], ['Amount', rupees(tot.amount), 'ok']] },
       show === 'pending' || show === 'nil' ? officeListBlock(showName, summary, show === 'pending' ? days : 1) : officeFiguresBlock(`Office wise: ${showName}`, summary, days),
     ],
   })
 
   const exportSummary = () => downloadCSV(`aadhar_summary_${division?.slug}_${from}_to_${to}.csv`, summary.map((a) => ({
     'Sub Division': a.sub_division, Office_id: a.office_id, office_name: a.office_name, Station_ID: a.station_id,
-    'Days updated': a.days, 'Days missed': Math.max(0, days - a.days), 'Update %': pct(a.days, days), 'Camp days': a.camps,
+    'Camp days': a.camps,
     'Nil performance': a.t.total ? 'No' : 'Yes', ...entryColumns(a.t), 'Share of transactions %': pct(a.t.total, tot.total),
   })))
   const exportDaily = () => downloadCSV(`aadhar_daily_${division?.slug}_${from}_to_${to}.csv`, entries

@@ -149,7 +149,7 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
   const missLabel = single ? 'Not updated' : 'Missed a day'
 
   const csvRow = (g, name) => ({
-    [label]: name, Offices: g.offices, [upLabel]: g.full, [missLabel]: g.missed, 'Update %': g.updPct,
+    [label]: name, Offices: g.offices,
     'Nil performance offices': g.nil, 'Performing offices': g.active, 'Performance %': g.perfPct,
     ...Object.fromEntries(COUNT_FIELDS.map((f) => [f.label, g.t[f.key]])),
     'Total transactions': g.t.total, 'Share of transactions %': pct(g.t.total, all.t.total),
@@ -162,8 +162,8 @@ export function GroupTable({ title, label, groups, days, onPick, selected, expor
     return {
       title: `Aadhaar: ${heading}`, division: where, sub: period,
       blocks: [
-        { title: 'Update status', cols: [label, '#Offices', `#${upLabel}`, `#${missLabel}`, '#Update %', '#Nil perf.', '#Perf. %'],
-          ...rows((g, name) => [name, g.offices, { t: g.full, tone: 'ok' }, { t: g.missed, tone: g.missed ? 'bad' : '' }, `${g.updPct}%`, { t: g.nil, tone: g.nil ? 'bad' : '' }, `${g.perfPct}%`]) },
+        { title: 'Performance', cols: [label, '#Offices', '#Nil perf.', '#Perf. %'],
+          ...rows((g, name) => [name, g.offices, { t: g.nil, tone: g.nil ? 'bad' : '' }, `${g.perfPct}%`]) },
         { title: 'Transactions and amount', cols: [label, ...COUNT_FIELDS.map((f) => `#${f.short}`), '#Total', '#Amount'],
           ...rows((g, name) => [name, ...COUNT_FIELDS.map((f) => g.t[f.key]), g.t.total, rupees(g.t.amount)]) },
       ],
