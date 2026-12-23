@@ -232,40 +232,45 @@ function UidaiUpload({ division, onSaved }) {
   const [busy, setBusy] = useState(false)
   const input = useRef(null)
 
+  // A date saved once is never taken again from another report: those dates are left out of `fresh`.
+  const withSaved = async (parsed) => {
+    if (!parsed.counts?.length) return { ...parsed, saved: [], fresh: [] }
+    const have = new Set((await fetchAll(() => supabase.from('aadhar_uidai_counts').select('count_date, station_id')
+      .eq('division_id', division.id).gte('count_date', parsed.from).lte('count_date', parsed.to).order('count_date').order('station_id')))
+      .map((c) => c.count_date))
+    const fresh = parsed.counts.filter((c) => !have.has(c.count_date))
+    return { ...parsed, saved: [...have].sort(), fresh, freshTotal: fresh.reduce((a, c) => a + c.total, 0) }
+  }
   const choose = async (f) => {
     if (!f) return
     try {
       const rows = await readRows(f)
-      setFile({ name: f.name, rows, ...parseUidai(rows, f.name, division.name) })
-    } catch (e) { setFile({ name: f.name, error: errMsg(e) }) }
+      setFile({ name: f.name, rows, ...(await withSaved(parseUidai(rows, f.name, division.name))) })
+    } catch (e) { setFile({ name: f.name, error: uidaiErr(e) }) }
     if (input.current) input.current.value = ''
   }
   // A file without dates: its counts belong to the date selected here.
-  const pickDate = (date) => setFile((f) => ({ name: f.name, rows: f.rows, ...parseUidai(f.rows, f.name, division.name, date > todayIST() ? '' : date) }))
-  // One request, so either every count is saved or none.
+  const pickDate = async (date) => {
+    const { name, rows } = file
+    try {
+      setFile({ name, rows, ...(await withSaved(parseUidai(rows, name, division.name, date > todayIST() ? '' : date))) })
+    } catch (e) { setFile({ name, rows, error: uidaiErr(e) }) }
+  }
+  // One request, so either every count is saved or none. Counts already saved are kept as they are.
   const save = async () => {
     setBusy(true)
-    // A selected date can be wrong, so ask before replacing the counts already saved for it.
-    if (file.undated) {
-      const { data: old, error: e } = await supabase.from('aadhar_uidai_counts').select('station_id')
-        .eq('division_id', division.id).eq('count_date', file.date).limit(1)
-      if (e || (old.length && !window.confirm(`UIDAI counts of ${fmtDate(file.date)} are already saved. Replace them with this file?`))) {
-        setBusy(false)
-        if (e) setFile({ ...file, saveError: uidaiErr(e) })
-        return
-      }
-    }
     const { error } = await supabase.from('aadhar_uidai_counts')
-      .upsert(file.counts.map((c) => ({ ...c, division_id: division.id, file_name: file.name })), { onConflict: 'division_id,station_id,count_date' })
+      .upsert(file.fresh.map((c) => ({ ...c, division_id: division.id, file_name: file.name })), { onConflict: 'division_id,station_id,count_date', ignoreDuplicates: true })
     setBusy(false)
     if (error) return setFile({ ...file, saveError: uidaiErr(error) })
-    onSaved(file); setFile(null)
+    const dates = file.fresh.map((c) => c.count_date).sort()
+    onSaved({ from: dates[0], to: dates[dates.length - 1] }); setFile(null)
   }
 
   return (
     <div className="card">
       <h3><Icon name="upload" size={18} />Upload UIDAI data</h3>
-      <p className="muted small">Choose the kit report (Excel or CSV) downloaded from the UIDAI dashboard. In the <b>Kit Date-wise</b> report the dates are read from the file. If the file has <b>no dates</b>, only one total per kit, select the day it is for. Dates uploaded before are replaced with the new counts.</p>
+      <p className="muted small">Choose the kit report (Excel or CSV) downloaded from the UIDAI dashboard. In the <b>Kit Date-wise</b> report the dates are read from the file. If the file has <b>no dates</b>, only one total per kit, select the day it is for. A date already saved is not saved again: its counts are kept, also when it is in another report.</p>
       <input ref={input} type="file" accept=".xlsx,.csv" aria-label="Choose the UIDAI report" disabled={busy} onChange={(e) => choose(e.target.files[0])} />
       {file && (
         <div className="subcard">
@@ -280,9 +285,16 @@ function UidaiUpload({ division, onSaved }) {
               )}
               <div className={`small ${file.counts.length ? 'ok-text' : 'muted'}`}>{file.counts.length ? `${rangeLabel(file.from, file.to)}${file.undated ? '' : ' (from the file)'} · ` : ''}{n(file.kits)} kits · total {n(file.total)}</div>
               {file.skipped.length > 0 && <div className="warn-text small">{file.skipped.map(fmtDate).join(', ')}: 0 for every kit, so UIDAI has not published it yet. Not saved.</div>}
+              {file.saved?.length > 0 && (
+                <div className="warn-text small">
+                  {file.fresh.length
+                    ? `${file.saved.length} of ${new Set(file.counts.map((c) => c.count_date)).size} dates are already saved (${rangeLabel(file.saved[0], file.saved[file.saved.length - 1])}), so they are left out. ${new Set(file.fresh.map((c) => c.count_date)).size} new dates, total ${n(file.freshTotal)}, will be saved.`
+                    : `Every date in this file is already saved (${rangeLabel(file.saved[0], file.saved[file.saved.length - 1])}). Nothing new to save.`}
+                </div>
+              )}
               {file.saveError && <div className="bad-text small">{file.saveError}</div>}
               <div className="row gap" style={{ marginTop: 8 }}>
-                <button className="btn primary" disabled={busy || !file.counts.length} onClick={save}>{busy ? 'Saving…' : 'Save and compare'}</button>
+                <button className="btn primary" disabled={busy || !file.fresh?.length} onClick={save}>{busy ? 'Saving…' : 'Save and compare'}</button>
                 <button className="btn" disabled={busy} onClick={() => setFile(null)}>Cancel</button>
               </div>
             </>
