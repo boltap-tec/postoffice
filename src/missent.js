@@ -57,13 +57,18 @@ export function parsePincodes(rows) {
 
 // ---- Report ----
 
-// One row per office with its articles and days updated in the range.
+export const byOffice = (a, b) => String(a.office_name || '').trim().localeCompare(String(b.office_name || '').trim(), 'en', { sensitivity: 'base', numeric: true })
+
+// One row per office with its articles and days updated in the range, in order of office name.
 export function missentRows(offices, days, articles) {
   const count = (list) => list.reduce((m, x) => m.set(x.office_ref, (m.get(x.office_ref) || 0) + 1), new Map())
   const d = count(days), a = count(articles)
   return offices.filter((o) => (o.active && ['HPO', 'SPO'].includes(o.office_type.trim().toUpperCase())) || d.has(o.id))
-    .map((o) => ({ ...o, days: d.get(o.id) || 0, articles: a.get(o.id) || 0 }))
+    .map((o) => ({ ...o, days: d.get(o.id) || 0, articles: a.get(o.id) || 0 })).sort(byOffice)
 }
+
+// Status of one row of missentRows over a range of days.
+export const missentStatus = (r, days) => (r.days >= days ? (r.articles ? 'Updated' : 'Nil') : days === 1 ? 'Not updated' : `Missed ${days - r.days} day(s)`)
 
 export function countBy(list, keyOf) {
   const m = new Map()

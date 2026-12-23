@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useParams } from 'react-router-dom'
 import { supabase } from '../../supabase'
 import { fetchAll, todayIST, fmtDate, fmtTime, copyText } from '../../utils'
-import { REASONS, splitArticles, articleProblem, missentErr, missentLink, missentReminder } from '../../missent'
+import { REASONS, splitArticles, articleProblem, missentErr, missentLink, missentReminder, byOffice } from '../../missent'
 import Icon from '../../components/Icon'
 import PhotoField, { TakePhoto } from './PhotoField'
 import { savePhoto, removePhoto } from './photos'
@@ -420,7 +420,7 @@ function Status({ division }) {
   const [show, setShow] = useState('pending')
   const [copied, setCopied] = useState(false)
   const { rows, error } = useStatus(division.id, date)
-  const inSub = (rows || []).filter((r) => !sub || r.sub_division === sub)
+  const inSub = (rows || []).filter((r) => !sub || r.sub_division === sub).sort(byOffice)
   const up = inSub.filter((r) => r.updated), pend = inSub.filter((r) => !r.updated)
   const list = show === 'pending' ? pend : up
   const text = missentReminder({ rows: pend, label: fmtDate(date), where: `${division.name}${sub ? ` / ${sub}` : ''}`, link: missentLink(division.slug) })

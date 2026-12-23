@@ -3,9 +3,9 @@ import { supabase } from '../../supabase'
 import { useActiveDivision } from '../../hooks'
 import { useAuth, useCanEdit } from '../../auth'
 import { fetchAll, todayIST, fmtDate, copyText } from '../../utils'
-import { daysInRange, officeListBlock } from '../../aadhar'
+import { daysInRange } from '../../aadhar'
 import { writeWorkbook } from '../../excel'
-import { missentErr, missentLink, missentReminder, missentRows, countBy } from '../../missent'
+import { missentErr, missentLink, missentReminder, missentRows, missentStatus, byOffice, countBy } from '../../missent'
 import DivisionPicker from '../../components/DivisionPicker'
 import { Stat, RangePicker, rangeLabel } from '../../components/AadharPerf'
 import ImageButton from '../../components/ImageButton'
@@ -17,7 +17,7 @@ import ClearPhotos from './ClearPhotos'
 import { removePhoto } from './photos'
 import './missent.css'
 
-const VIEWS = [['articles', 'Articles'], ['offices', 'Received office wise'], ['to', 'Redirected office wise'], ['pending', 'Not updated']]
+const VIEWS = [['articles', 'Articles'], ['offices', 'Consolidation, office wise'], ['to', 'Redirected office wise'], ['updated', 'Updated'], ['pending', 'Not updated']]
 
 export default function Missent() {
   const ctx = useActiveDivision()
@@ -57,7 +57,8 @@ export default function Missent() {
   const byId = useMemo(() => Object.fromEntries((data?.offices || []).map((o) => [o.id, o])), [data])
   const subs = [...new Set(all.map((r) => r.sub_division))].filter(Boolean).sort()
   const rows = all.filter((r) => (!sub || r.sub_division === sub) && (!office || r.id === office))
-  const pending = rows.filter((r) => r.active && r.days < days)
+  const isPending = (r) => r.active && r.days < days
+  const pending = rows.filter(isPending), updated = rows.filter((r) => !isPending(r))
   const nil = rows.filter((r) => r.days && !r.articles).length
   const total = rows.reduce((s, r) => s + r.articles, 0)
   const term = q.trim().toLowerCase()
@@ -65,9 +66,10 @@ export default function Missent() {
     const o = byId[a.office_ref]
     return (!sub || o?.sub_division === sub) && (!office || a.office_ref === office) &&
       (!term || `${a.article_no} ${o?.office_name} ${a.to_office} ${a.to_pincode} ${a.article_pincode} ${a.area} ${a.reason}`.toLowerCase().includes(term))
-  })
+  }).sort((a, b) => byOffice(byId[a.office_ref] || {}, byId[b.office_ref] || {})) // same office: stays in date order
   const toRows = countBy(articles, (a) => `${a.to_office}|${a.to_pincode}|${a.to_division}`)
     .map((r) => { const [name, pin, div] = r.key.split('|'); return { name, pin, div, n: r.n } })
+    .sort((a, b) => byOffice({ office_name: a.name }, { office_name: b.name }) || a.pin.localeCompare(b.pin))
 
   const label = rangeLabel(from, to)
   const where = division ? `${division.name}${sub ? ` / ${sub}` : ''}` : ''
@@ -75,24 +77,36 @@ export default function Missent() {
   const reminder = missentReminder({ rows: pending, label, where, link, days })
   const file = `missent_${division?.slug}_${from}${from === to ? '' : `_to_${to}`}`
   const missLabel = days === 1 ? 'Not updated' : 'Missed a day'
+  const upLabel = days === 1 ? 'Updated' : 'Updated all days'
+  const officeTable = view === 'pending' ? pending : view === 'updated' ? updated : rows
+  const officeTotal = officeTable.reduce((s, r) => s + r.articles, 0)
   // The search box shows only on the article views; leaving them clears it, so the counts always match.
-  const show = (v) => { setView(v); if (v === 'offices' || v === 'pending') setQ('') }
+  const show = (v) => { setView(v); if (v !== 'articles' && v !== 'to') setQ('') }
 
-  // Same columns as the division's Missent & Redirection sheet.
+  const officeSheet = (sheet, list) => ({ sheet, rows: [
+    ['Sl no', 'Office', 'Office Pincode', 'Sub Division', 'Status', `Days updated (of ${days})`, 'Articles'],
+    ...list.map((r, i) => [i + 1, r.office_name, r.office_pincode || '', r.sub_division || '', missentStatus(r, days), r.days, r.articles]),
+    ['', 'Total', '', '', '', '', list.reduce((s, r) => s + r.articles, 0)],
+  ] })
+  // "Missent" has the same columns as the division's Missent & Redirection sheet. A search exports only the articles found.
   const exportExcel = async () => {
     try {
-      await writeWorkbook(`${file}.xlsx`, [{ sheet: 'Missent', rows: [
+      await writeWorkbook(`${file}.xlsx`, [...(term ? [] : [officeSheet('Consolidation', rows)]), { sheet: 'Missent', rows: [
         ['Sl no', 'Date', 'Received office', 'Received office Pincode', 'Article No', 'Pincode on the article', 'Office Redirected to', 'Redirected office Pincode', 'Village / B.O / area', 'Reasons for Redirection'],
         ...articles.map((a, i) => [i + 1, fmtDate(a.entry_date), byId[a.office_ref]?.office_name || '', byId[a.office_ref]?.office_pincode || '', a.article_no, a.article_pincode || 'nil', a.to_office, a.to_pincode, a.area, a.reason]),
-      ] }])
+      ] }, ...(term ? [] : [officeSheet('Updated', updated), officeSheet('Not updated', pending)])])
     } catch (e) { setToast({ type: 'err', text: missentErr(e) }) }
   }
   const image = () => ({
-    title: view === 'pending' ? 'Missent & Redirection: Not Updated' : 'Missent & Redirection', division: where, sub: label,
+    title: view === 'pending' ? 'Missent & Redirection: Not Updated' : view === 'updated' ? 'Missent & Redirection: Updated' : 'Missent & Redirection', division: where, sub: label,
     blocks: [
       { stats: [['Offices', rows.length], ['Articles', articles.length], ['Nil', nil], [missLabel, pending.length, 'bad']] },
-      view === 'pending' ? officeListBlock(missLabel, pending, days)
-        : view === 'offices' ? { title: 'Received office wise', cols: ['Office', '#Days updated', '#Articles'], rows: rows.map((r) => [{ t: r.office_name, sub: r.sub_division }, `${r.days} / ${days}`, r.articles]), total: ['Total', '', total] }
+      view !== 'articles' && view !== 'to' ? {
+        title: `${view === 'pending' ? missLabel : view === 'updated' ? upLabel : 'Consolidation, office wise'} (${officeTable.length})`, empty: view === 'pending' ? 'All offices updated' : 'No offices',
+        cols: ['Office', 'Status', ...(days > 1 ? ['#Days updated'] : []), '#Articles'],
+        rows: officeTable.map((r) => [{ t: r.office_name, sub: r.sub_division }, { t: missentStatus(r, days), tone: r.days < days ? 'bad' : r.articles ? 'ok' : 'warn' }, ...(days > 1 ? [`${r.days} / ${days}`] : []), r.articles]),
+        total: officeTable.length ? ['Total', '', ...(days > 1 ? [''] : []), officeTotal] : null,
+      }
         : view === 'to' ? { title: 'Redirected office wise', empty: 'Nil', cols: ['Office', 'Pincode', '#Articles'], rows: toRows.map((r) => [r.name, r.pin, r.n]) }
         : { title: 'Articles', empty: 'Nil', cols: ['Received office', 'Article No', 'Redirected to', 'Reason'], rows: articles.map((a) => [{ t: byId[a.office_ref]?.office_name || '', sub: days > 1 ? fmtDate(a.entry_date) : undefined }, a.article_no, { t: a.to_office, sub: a.to_pincode }, a.reason]) },
     ],
@@ -106,7 +120,6 @@ export default function Missent() {
     setToast(e ? { type: 'err', text: missentErr(e) } : { text: 'Deleted' })
     load()
   }
-  const officeTable = view === 'pending' ? pending : rows
 
   return (
     <>
@@ -135,7 +148,7 @@ export default function Missent() {
           <div className="stats">
             <Stat icon="office" label="Offices" value={rows.length} tone="info" />
             <Stat icon="mail" label="Articles" value={total} tone="violet" active={view === 'articles'} onClick={() => show('articles')} />
-            <Stat icon="check" label={days === 1 ? 'Updated' : 'Updated all days'} value={rows.length - pending.length} tone="ok" />
+            <Stat icon="check" label={upLabel} value={updated.length} tone="ok" active={view === 'updated'} onClick={() => show('updated')} />
             <Stat icon="report" label="Nil" value={nil} tone="warn" hint="Updated, no articles" />
             <Stat icon="calendar" label={missLabel} value={pending.length} tone="bad" active={view === 'pending'} onClick={() => show('pending')} />
           </div>
@@ -150,7 +163,7 @@ export default function Missent() {
                   </>
                 )}
                 <ImageButton build={image} file={`${file}_${view}`} />
-                <button className="btn sm c-green" disabled={!articles.length} onClick={exportExcel}>Export Excel</button>
+                <button className="btn sm c-green" disabled={term ? !articles.length : !rows.length} onClick={exportExcel}>Export Excel</button>
               </div>
             </div>
             {(view === 'articles' || view === 'to') && (
@@ -175,19 +188,21 @@ export default function Missent() {
                   </tbody>
                 </table>
               )}
-              {(view === 'offices' || view === 'pending') && (
+              {view !== 'articles' && view !== 'to' && (
                 <table>
-                  <thead><tr><th>Office</th><th>Sub Division</th><th>Pincode</th><th className="num">Days updated</th><th className="num">Articles</th>{canEdit && <th />}</tr></thead>
+                  <thead><tr><th>Sl</th><th>Office</th><th>Sub Division</th><th>Pincode</th><th>Status</th><th className="num">Days updated</th><th className="num">Articles</th>{canEdit && <th />}</tr></thead>
                   <tbody>
-                    {officeTable.map((r) => (
+                    {officeTable.map((r, i) => (
                       <tr key={r.id}>
-                        <td><b>{r.office_name}</b> {r.days > 0 && !r.articles && <span className="pill warn">Nil</span>}</td><td className="small">{r.sub_division}</td><td>{r.office_pincode}</td>
+                        <td>{i + 1}</td><td><b>{r.office_name}</b></td><td className="small">{r.sub_division}</td><td>{r.office_pincode}</td>
+                        <td><span className={`pill ${r.days < days ? 'bad' : r.articles ? 'ok' : 'warn'}`}>{missentStatus(r, days)}</span></td>
                         <td className={`num ${r.days < days ? 'bad-text' : ''}`}>{r.days} / {days}</td><td className="num"><b>{r.articles}</b></td>
                         {canEdit && <td className="right">{r.active && <button className="btn sm" onClick={() => setEntry(r)}>Enter / edit</button>}</td>}
                       </tr>
                     ))}
-                    {!officeTable.length && <tr><td colSpan={6} className="muted center-text">{view === 'pending' ? 'All offices updated.' : 'No offices.'}</td></tr>}
+                    {!officeTable.length && <tr><td colSpan={8} className="muted center-text">{view === 'pending' ? 'All offices updated.' : 'No offices.'}</td></tr>}
                   </tbody>
+                  {officeTable.length > 0 && <tfoot><tr className="total-row"><td /><td>Total, {officeTable.length} offices</td><td colSpan={4} /><td className="num">{officeTotal}</td>{canEdit && <td />}</tr></tfoot>}
                 </table>
               )}
               {view === 'to' && (

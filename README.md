@@ -32,7 +32,7 @@ The APK opens the live website, so **every update you deploy to Vercel shows up 
 - An article number can be typed, scanned with the phone camera (**Scan**; keep scanning for more articles) or read by a handheld barcode scanner: tap in the number box and scan one after another, each gets its own block. Live camera scanning inside the Android app needs the APK built after this change; older APKs can use **Take a photo**.
 - Each article can have an optional **photo**, shrunk on the phone and kept in Supabase Storage (private bucket `missent`), not in the database. Division users press **View** in the article list. The superadmin deletes old photos by date under **Clear article photos** on the Missent page; the entries stay. Databases set up before photos were added: run `supabase/missent.sql` again.
 - Article numbers are checked (2 letters, 9 digits, 2 letters, and the postal check digit), so typing mistakes are refused.
-- **Missent** (menu): articles, received office wise, redirected office wise and not-updated lists for any dates, WhatsApp reminder and image, Excel export. Users with Edit can enter, correct or delete for any past date.
+- **Missent** (menu): articles, office wise consolidation, redirected office wise, updated and not-updated lists for any dates, all in order of office name; WhatsApp reminder and image; Excel export with the sheets Consolidation, Missent, Updated and Not updated. Users with Edit can enter, correct or delete for any past date.
 
 ### Users & module access
 **Users & Access** (menu) is open to the superadmin, division admins and module admins.
