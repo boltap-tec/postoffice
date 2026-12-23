@@ -1,9 +1,9 @@
 # Builds the SPM Tool (Windows installer for offline Half Margin and Interest Posting)
 # and publishes it at the download link shown in the SPM menu.
 #
-# One-time setup: GitHub repo -> Settings -> Secrets and variables -> Actions -> Variables tab:
-#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, VITE_LOGIN_EMAIL_DOMAIN  (same values as in Vercel)
-# Then: Actions tab -> "Build SPM Tool" -> Run workflow.
+# No setup needed. The three VITE_ values below are the public ones already inside the live
+# website (never put the sb_secret_ key here). Change them here if the Supabase project changes.
+# To build: Actions tab -> "Build SPM Tool" -> Run workflow.
 # For a new version, raise "version" in desktop/package.json.
 name: Build SPM Tool
 
@@ -28,17 +28,11 @@ jobs:
       run:
         shell: bash
     env:
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
-      VITE_LOGIN_EMAIL_DOMAIN: ${{ vars.VITE_LOGIN_EMAIL_DOMAIN }}
+      VITE_SUPABASE_URL: https://bowdvhkvkyonfrvpwize.supabase.co
+      VITE_SUPABASE_ANON_KEY: sb_publishable_LYrtGkID6G1HH060CZR-Ww_-uvZCsLb
+      VITE_LOGIN_EMAIL_DOMAIN: po.local
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check the variables are set
-        run: |
-          for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_LOGIN_EMAIL_DOMAIN; do
-            if [ -z "${!v}" ]; then echo "::error::Set repository variable $v (Settings > Secrets and variables > Actions > Variables)"; exit 1; fi
-          done
 
       - uses: actions/setup-node@v4
         with:
