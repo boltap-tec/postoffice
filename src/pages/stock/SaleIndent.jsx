@@ -130,6 +130,32 @@ async function nextIndentNo(officeRef, date) {
   return (data?.[0]?.indent_no || 0) + 1
 }
 
+// Last supply per office (any item) and per office+item, from every indent of the division.
+function useLastSupply(divisionId) {
+  const [last, setLast] = useState(null)
+  useEffect(() => {
+    fetchAll(() => supabase.from('stock_issues').select('id, office_ref, item_ref, indent_date, indent_no, qty')
+      .eq('division_id', divisionId).order('indent_date', { ascending: false }).order('id'))
+      .then((all) => {
+        const office = {}, item = {}
+        for (const r of all) {
+          if (!office[r.office_ref]) office[r.office_ref] = r
+          const k = `${r.office_ref}|${r.item_ref}`
+          if (!item[k]) item[k] = r
+          else if (item[k].indent_date === r.indent_date) item[k] = { ...item[k], qty: Number(item[k].qty) + Number(r.qty) }
+        }
+        setLast({ office, item })
+      })
+      .catch(() => setLast({ office: {}, item: {} }))
+  }, [divisionId])
+  return last
+}
+
+const ago = (iso) => {
+  const d = Math.round((new Date(todayIST()) - new Date(iso)) / 86400000)
+  return d <= 0 ? 'today' : d === 1 ? '1 day ago' : `${d} days ago`
+}
+
 const officeLabel = (o) => `${o.office_name} (${o.office_type}) – ${o.office_id}`
 
 // Type to filter, then click (or press Enter for the first match): the chosen office fills the box.
@@ -170,6 +196,14 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
   const [bulk, setBulk] = useState({ type: 'SPO', picked: [], find: '' })
   const [bulkLines, setBulkLines] = useState([{ item_ref: '', qty: '', remarks: '', purchase_no: '' }])
   const [busy, setBusy] = useState(false)
+  const last = useLastSupply(divisionId)
+  const lastOffice = (off) => last?.office[off]
+  const lastItem = (off, it) => last?.item[`${off}|${it}`]
+  // Latest supply to an office among the given items (or any item if none chosen).
+  const lastFor = (off, its) => {
+    if (!its.length) return lastOffice(off)
+    return its.map((it) => lastItem(off, it)).filter(Boolean).sort((a, b) => b.indent_date.localeCompare(a.indent_date))[0]
+  }
 
   useEffect(() => {
     if (mode === 'office' && office) nextIndentNo(office, date).then((n) => setIndentNo(String(n)))
@@ -183,6 +217,7 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
   const bulkOffices = lk.offices.filter((o) => o.active && (!bulk.type || o.office_type === bulk.type) &&
     (!bulk.find || `${o.office_name} ${o.office_id} ${o.sub_office_name}`.toLowerCase().includes(bulk.find.toLowerCase())))
   const goodBulk = bulkLines.filter((l) => l.item_ref && Number(l.qty) > 0)
+  const goodBulkItems = [...new Set(bulkLines.filter((l) => l.item_ref).map((l) => l.item_ref))]
 
   const save = async (e) => {
     e.preventDefault()
@@ -230,8 +265,16 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
               <OfficeSearch offices={lk.offices} value={office} onChange={setOffice} />
               <div className="field"><label>Indent No (auto, {finYear(date)})</label><input value={indentNo} onChange={(e) => setIndentNo(e.target.value.replace(/\D/g, ''))} /></div>
             </div>
+            {office && (
+              <p className="small" style={{ margin: '0 0 8px' }}>
+                <b>Last date of supply:</b>{' '}
+                {!last ? <span className="muted">checking…</span>
+                  : lastOffice(office) ? <>{fmtDate(lastOffice(office).indent_date)} <span className="muted">({ago(lastOffice(office).indent_date)}, indent no {lastOffice(office).indent_no} / {finYear(lastOffice(office).indent_date)})</span></>
+                    : <span className="muted">never supplied</span>}
+              </p>
+            )}
             <table className="lines">
-              <thead><tr><th>Item</th><th className="num">Qty</th><th>Remarks</th><th>Purchase No</th><th></th></tr></thead>
+              <thead><tr><th>Item</th><th className="num">Qty</th><th>Last supplied</th><th>Remarks</th><th>Purchase No</th><th></th></tr></thead>
               <tbody>
                 {lines.map((l, i) => (
                   <tr key={i}>
@@ -242,6 +285,9 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
                       </select>
                     </td>
                     <td><input inputMode="decimal" style={{ width: 90 }} className={warn(l.item_ref, l.qty) ? 'bad-input' : ''} value={l.qty} onChange={(e) => setLine(i, 'qty', e.target.value)} /></td>
+                    <td className="small nowrap">{office && l.item_ref && last ? (lastItem(office, l.item_ref)
+                      ? <>{fmtDate(lastItem(office, l.item_ref).indent_date)} <span className="muted">· {fmtNum(lastItem(office, l.item_ref).qty)}</span></>
+                      : <span className="muted">never</span>) : ''}</td>
                     <td><input value={l.remarks} onChange={(e) => setLine(i, 'remarks', e.target.value)} /></td>
                     <td><input value={l.purchase_no} onChange={(e) => setLine(i, 'purchase_no', e.target.value)} /></td>
                     <td>{lines.length > 1 && <button type="button" className="btn sm" onClick={() => setLines(lines.filter((_, j) => j !== i))}>✕</button>}</td>
@@ -286,14 +332,21 @@ function NewIndent({ mode, divisionId, lk, balance, onClose, onSaved, onErr }) {
             <div className="row gap wrap" style={{ marginBottom: 6 }}>
               <button type="button" className="btn sm" onClick={() => setBulk({ ...bulk, picked: [...new Set([...bulk.picked, ...bulkOffices.map((o) => o.id)])] })}>Tick all shown ({bulkOffices.length})</button>
               <button type="button" className="btn sm" onClick={() => setBulk({ ...bulk, picked: [] })}>Clear</button>
-              <span className="muted small">{bulk.picked.length} offices ticked × {goodBulk.length} item(s) = {bulk.picked.length * goodBulk.length} indent lines · each office gets its next indent number</span>
+              <span className="muted small">{bulk.picked.length} offices ticked × {goodBulk.length} item(s) = {bulk.picked.length * goodBulk.length} indent lines · each office gets its next indent number · last supply date shown {goodBulkItems.length ? 'for the chosen item(s)' : 'for any item'}</span>
             </div>
             <div className="checklist">
               {bulkOffices.map((o) => (
                 <label key={o.id} className="check">
                   <input type="checkbox" checked={bulk.picked.includes(o.id)}
                     onChange={(e) => setBulk({ ...bulk, picked: e.target.checked ? [...bulk.picked, o.id] : bulk.picked.filter((x) => x !== o.id) })} />
-                  {o.office_name}
+                  <span>{o.office_name}
+                    <span className="muted small" style={{ display: 'block' }}>
+                      {!last ? '' : (() => {
+                        const ls = lastFor(o.id, goodBulkItems)
+                        return ls ? `Last supply ${fmtDate(ls.indent_date)} (${ago(ls.indent_date)})` : 'Never supplied'
+                      })()}
+                    </span>
+                  </span>
                 </label>
               ))}
             </div>
