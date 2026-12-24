@@ -54,14 +54,27 @@ function statusOf(r, k, today) {
     : { tone: 'warn', text: left === 0 ? 'Due today' : `Pending · ${left} day${left === 1 ? '' : 's'} left`, open: true, left }
 }
 
-function useForwardList(divisionId) {
-  const [list, setList] = useState(FORWARD_COMMON)
+// Complaints go only to the division's own sub divisional offices (SDHs); RTI can go to any office.
+function sdhOffices(offices) {
+  const names = (rows, key) => [...new Set(rows.map((o) => (o[key] || '').trim()).filter(Boolean))].sort()
+  const sdo = names(offices.filter((o) => o.active !== false && (o.office_type || '').trim().toUpperCase() === 'SDO'), 'office_name')
+  // No SDO rows in Office Details: use the sub division names of the offices.
+  return sdo.length ? sdo : names(offices, 'sub_division')
+}
+
+function useForwardList(divisionId, kind) {
+  const [offices, setOffices] = useState([])
   useEffect(() => {
+    setOffices([])
     if (!divisionId) return
-    supabase.from('offices').select('office_name').eq('division_id', divisionId).order('office_name')
-      .then(({ data }) => setList([...FORWARD_COMMON, ...new Set((data || []).map((o) => o.office_name).filter(Boolean))]))
+    let live = true
+    fetchAll(() => supabase.from('offices').select('office_name, office_type, sub_division, active').eq('division_id', divisionId).order('office_name').order('id'))
+      .then((rows) => live && setOffices(rows)).catch(() => {}) // the box still accepts typed text
+    return () => { live = false }
   }, [divisionId])
-  return list
+  return useMemo(() => (kind === 'complaints'
+    ? ['All SDHs', ...sdhOffices(offices)]
+    : [...FORWARD_COMMON, ...new Set(offices.map((o) => o.office_name).filter(Boolean))]), [offices, kind])
 }
 
 const dateCol = (key, label, extra = {}) => ({ key, label, type: 'date', cellText: (r) => fmtDate(r[key]), ...extra })
@@ -123,7 +136,7 @@ function Register({ kind }) {
   const [view, setView] = useState('all')
   const [toast, setToast] = useState(null)
   const today = todayIST()
-  const forward = useForwardList(ctx.divisionId)
+  const forward = useForwardList(ctx.divisionId, kind)
   const columns = useMemo(() => (kind === 'rti' ? rtiColumns : complaintColumns)(forward, k, today), [kind, forward, today])
 
   const filters = {
