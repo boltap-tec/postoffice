@@ -46,7 +46,7 @@ export default function Offices() {
   const subs = useMemo(() => [...new Set(offices.map((o) => o.sub_division))].filter(Boolean).sort(), [offices])
   const types = useMemo(() => [...new Set(offices.map((o) => o.office_type))].filter(Boolean).sort(), [offices])
   const shown = offices.filter((o) => (!sub || o.sub_division === sub) && (!type || o.office_type === type) &&
-    (!q || `${o.office_name} ${o.office_id} ${o.sub_office_name} ${o.office_pincode}`.toLowerCase().includes(q.toLowerCase())))
+    (!q || `${o.office_name} ${o.office_id} ${o.sub_office_name} ${o.office_pincode} ${o.bo_code || ''} ${o.finacle_name || ''}`.toLowerCase().includes(q.toLowerCase())))
 
   const onFile = async (e) => {
     const file = e.target.files?.[0]
@@ -141,17 +141,17 @@ export default function Offices() {
               <option value="">All types</option>
               {types.map((s) => <option key={s}>{s}</option>)}
             </select>
-            <input className="grow" placeholder="Search office / ID / S.O / pincode" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input className="grow" placeholder="Search office / ID / BO code / Finacle name / S.O / pincode" value={q} onChange={(e) => setQ(e.target.value)} />
             <span className="muted small" style={{ alignSelf: 'center' }}>{shown.length} of {offices.length}</span>
           </div>
           <div className="table-wrap" style={{ marginTop: 10, maxHeight: '65vh' }}>
             <table>
-              <thead><tr><th>Office</th><th>Apt ID</th><th>Type</th><th>Sub Office</th><th>Sub Division</th><th>Head Office</th><th>Pincode</th><th>In-charge</th><th>Mobile</th><th>Aadhaar Station</th><th></th></tr></thead>
+              <thead><tr><th>Office</th><th>Apt ID</th><th>SOL ID / BO Code</th><th>Finacle Name</th><th>Type</th><th>Sub Office</th><th>Sub Division</th><th>Head Office</th><th>Pincode</th><th>In-charge</th><th>Mobile</th><th>Aadhaar Station</th><th></th></tr></thead>
               <tbody>
                 {shown.map((o) => (
                   <tr key={o.id} className={o.active ? '' : 'dim'}>
                     <td><b>{o.office_name}</b>{!o.active && ' (inactive)'}<div className="muted small">{o.office_address}</div></td>
-                    <td>{o.office_id}</td><td>{o.office_type}</td><td>{o.sub_office_name}</td><td>{o.sub_division}</td>
+                    <td>{o.office_id}</td><td>{o.bo_code}</td><td>{o.finacle_name}</td><td>{o.office_type}</td><td>{o.sub_office_name}</td><td>{o.sub_division}</td>
                     <td>{o.head_office_name}</td><td>{o.office_pincode}</td>
                     <td>{o.office_incharge_designation}{o.office_incharge_name ? ` – ${o.office_incharge_name}` : ''}</td>
                     <td>{o.office_incharge_mobile && <a href={`tel:${o.office_incharge_mobile}`}>{o.office_incharge_mobile}</a>}</td>
@@ -164,7 +164,7 @@ export default function Offices() {
                     </>}</td>
                   </tr>
                 ))}
-                {!shown.length && <tr><td colSpan={11} className="muted center-text">{canEdit ? 'No offices. Download the template, fill it and upload.' : spmOffice === null ? 'Your login is not linked to an office yet. Ask the division admin to choose it in Users & Access.' : 'No offices'}</td></tr>}
+                {!shown.length && <tr><td colSpan={13} className="muted center-text">{canEdit ? 'No offices. Download the template, fill it and upload.' : spmOffice === null ? 'Your login is not linked to an office yet. Ask the division admin to choose it in Users & Access.' : 'No offices'}</td></tr>}
               </tbody>
             </table>
           </div>
@@ -183,7 +183,8 @@ const NOTES = {
   latitude: 'Decimal degrees, e.g. 11.234567 (blank if not known). Used by the Map menu',
   longitude: 'Decimal degrees, e.g. 78.881234 (blank if not known)',
   facility_id: 'For the SPM module: BO and 11 digits, as in the HFTI file. The SPM can also fill it',
-  finacle_name: 'For the SPM module: only when the name of the B.O in Finacle is different',
+  bo_code: 'Code of the office in Finacle: SOL ID for S.O / H.O (62170101), branch code for a B.O (P1662). Links the POSB reports to the office',
+  finacle_name: 'Name of the office in Finacle, as in the POSB report. Also used by the SPM module',
   aadhar_stations: 'Only for offices with an Aadhaar centre. Two stations: write both separated by comma, e.g. ST001, ST002',
 }
 

@@ -20,6 +20,8 @@ export const OFFICE_COLUMNS = [
   { key: 'longitude', header: 'Longitude', alt: ['Long', 'Lng', 'Lon'], coord: true },
   // Bank codes used by the SPM module. bank: added later by supabase/spm.sql, so only saved when the file or office has them.
   { key: 'facility_id', header: 'Finacle_Facility_ID', alt: ['Office_Facility_ID', 'BO_Facility_ID'], bank: true },
+  // SOL ID of an S.O / H.O or branch code of a B.O, as in the POSB reports (added by supabase/posb.sql).
+  { key: 'bo_code', header: 'SOL_ID_BO_Code', alt: ['BO_Code', 'SOL_ID', 'Branch_Office_ID', 'SOL ID / BOCODE'], bank: true },
   { key: 'finacle_name', header: 'Finacle_Office_Name', alt: ['Office_Finacle_Office_Name'], bank: true },
   { key: 'aadhar_stations', header: 'Aadhaar_Station_ID', alt: ['Station_ID', 'StationID', 'Aadhar_Station_ID'], virtual: true },
 ]
@@ -34,6 +36,7 @@ export function toCoord(v) {
 export function officeValues(o) {
   const row = {}
   for (const c of OFFICE_COLUMNS) if (!c.virtual && !(c.bank && o[c.key] === undefined)) row[c.key] = c.coord ? toCoord(o[c.key]) : String(o[c.key] ?? '').trim()
+  if (row.bo_code) row.bo_code = row.bo_code.toUpperCase()
   return row
 }
 
@@ -42,7 +45,7 @@ export const SAMPLE_ROW = {
   office_pincode: '637411', sub_office_name: 'Semmedu S.O', sub_division: 'Namakkal East Sub Division',
   head_office_name: 'Namakkal H.O', division_name: 'Namakkal', office_incharge_designation: 'BPM',
   office_incharge_name: '', office_incharge_mobile: '9400000000', latitude: '11.219500', longitude: '78.167900', aadhar_stations: '',
-  facility_id: 'BO12345678901', finacle_name: '',
+  facility_id: 'BO12345678901', bo_code: 'P1662', finacle_name: '',
 }
 
 export const OFFICE_TYPES = ['HPO', 'SPO', 'BPO', 'SDO', 'PDN']

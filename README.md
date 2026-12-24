@@ -67,6 +67,15 @@ Articles booked and revenue from the booking file (CSV / Excel, one row per offi
 - **Digital payments**: choose the date and the Booking Paymentwise Report (CSV / Excel) to compare cash with digital (QR Scan + SBIPOS / SBIEPAY) by division, sub division and office. The file is only read on the screen; nothing is saved in the database.
 - Setup: run `supabase/booking-analysis.sql` once (after `schema.sql` and `module-access.sql`).
 
+### POSB
+Accounts opened, closed and net addition from the Finacle **Product Wise A/C Report** (one opened file and one closed file, .xlsx / .csv).
+- **Upload data** (needs **Edit**): first the **From date** and **To date**, then the opened and closed files. Any dates may be uploaded, also overlapping: the portal adds and subtracts the files (01-04 to 23-12 less 01-04 to 30-11 gives December). The same dates again ask before replacing. The Total line of the file is ignored.
+- Offices are recognised by `SOL_ID_BO_Code` in Office Details. New ones are matched by name while uploading, and their code and `Finacle_Office_Name` are saved.
+- **Performance**: sub division ranking, scheme wise opened / closed, champions, offices losing accounts, nil offices, WhatsApp image.
+- **Daily report**: the sheets of the POSB MASTER file (division, each sub division, PPF, SSA, SCSS, B.Os below 10 accounts) as on any date the files reach; Excel and WhatsApp image.
+- **Targets**: year target per office, typed, filled for all or uploaded; a blank month target is one twelfth of the year.
+- Setup: run `supabase/posb.sql` once (after `schema.sql`, `module-access.sql` and `spm.sql`).
+
 ### SPM: Half Margin and Interest Posting
 
 - For sub offices (and head offices with B.Os). In **Users & Access** give **SPM** View / Edit and choose the office: the login opens only that office and its B.Os. Division admins see every office and when its tool last synced.

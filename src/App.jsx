@@ -39,6 +39,8 @@ const BookingPayments = lazy(() => import('./pages/booking/BookingPayments'))
 const Missent = lazy(() => import('./pages/missent/Missent'))
 const MissentPublic = lazy(() => import('./pages/missent/MissentEntry'))
 const Spm = lazy(() => import('./pages/spm/Spm'))
+const Posb = lazy(() => import('./pages/posb/Posb'))
+const PosbUpload = lazy(() => import('./pages/posb/PosbUpload'))
 const Pincodes = lazy(() => import('./pages/missent/Pincodes'))
 const itPage = (file, name = 'default') => lazy(() => import(`./pages/it/${file}.jsx`).then((m) => ({ default: m[name] })))
 
@@ -154,6 +156,10 @@ export default function App() {
         <Route path="/booking/upload" element={<Protected module="booking" edit><BookingUpload /></Protected>} />
         <Route path="/missent" element={<Protected module="missent"><Missent /></Protected>} />
         <Route path="/spm" element={<Protected module="spm"><Spm /></Protected>} />
+        {[['', 'overview'], ['/report', 'report'], ['/targets', 'targets']].map(([p, view]) => (
+          <Route key={view} path={`/posb${p}`} element={<Protected module="posb"><Posb view={view} /></Protected>} />
+        ))}
+        <Route path="/posb/upload" element={<Protected module="posb" edit><PosbUpload /></Protected>} />
         <Route path="/pincodes" element={<Protected superOnly><Pincodes /></Protected>} />
         <Route path="/mmu" element={<Protected><MmuReport /></Protected>} />
         <Route path="/map" element={<Protected><OfficeMap /></Protected>} />

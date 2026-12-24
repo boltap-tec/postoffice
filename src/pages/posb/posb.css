@@ -1,0 +1,40 @@
+.posb-hero { padding: 20px 24px; }
+.posb-hero h2 { margin: 0 0 2px; }
+.posb-tabs { margin-bottom: 14px; }
+.posb-tabs a { display: inline-flex; align-items: center; gap: 6px; }
+.posb-filter { align-items: flex-end; }
+.posb-filter .field { margin: 0; }
+.posb-tools { margin-bottom: 12px; }
+.posb-tall { max-height: 72vh; }
+.posb-sheet th { white-space: normal; min-width: 92px; vertical-align: bottom; }
+.posb-sheet th:first-child { min-width: 0; }
+.posb-sheet th:nth-child(2) { min-width: 170px; }
+.posb-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 0 14px; }
+.posb-num { width: 96px; min-height: 34px; padding: 4px 8px; text-align: right; }
+
+.posb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-bottom: 14px; }
+.posb-fact { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; box-shadow: var(--shadow-sm); }
+.posb-fact b { display: block; font-size: 21px; line-height: 1.35; }
+
+.posb-race { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; }
+.posb-lane { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.posb-lane.first { border-color: #e2a400; background: #fffaf0; }
+.posb-place { font-size: 13px; font-weight: 700; color: var(--muted); }
+.posb-big { font-size: 30px; font-weight: 800; line-height: 1.2; }
+
+.posb-key { display: flex; gap: 16px; font-size: 13px; margin-bottom: 10px; }
+.posb-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.posb-o { background: #2563eb; }
+.posb-c { background: #ea580c; }
+.posb-bars { display: grid; gap: 12px; }
+.posb-row { display: grid; grid-template-columns: 116px 1fr 84px; gap: 10px; align-items: center; }
+.posb-row > b:last-child { text-align: right; }
+.posb-pair { display: grid; gap: 2px; border-left: 1px solid #cfd4dc; }
+.posb-pair div { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink); min-height: 14px; }
+.posb-pair span { display: block; height: 12px; border-radius: 0 4px 4px 0; }
+.posb-row:hover { background: #f7f9fc; }
+
+.posb-files { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 12px; margin: 12px 0; }
+.posb-files .subcard { margin: 0; overflow-wrap: anywhere; }
+@media print { .posb-tall { max-height: none; overflow: visible; } }
+@media (max-width: 560px) { .posb-row { grid-template-columns: 84px 1fr 60px; } }

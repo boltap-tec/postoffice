@@ -7,8 +7,8 @@ import Toast from '../components/Toast'
 import Icon from '../components/Icon'
 import MissentLinkCard from '../components/MissentLinkCard'
 
-const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area', ccc: '/ccc', booking: '/booking', missent: '/missent', spm: '/spm' }
-const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'], ccc: ['alert', 'tone-rose'], booking: ['mail', 'tone-teal'], missent: ['route', 'tone-violet'], spm: ['tasks', 'tone-green'] }
+const MODULE_LINKS = { aadhar: '/aadhar', stock: '/stock', system_admin: '/it', area: '/area', ccc: '/ccc', booking: '/booking', missent: '/missent', spm: '/spm', posb: '/posb' }
+const MODULE_LOOK = { aadhar: ['id', 'tone-blue'], stock: ['box', 'tone-green'], system_admin: ['cpu', 'tone-violet'], area: ['pin', 'tone-amber'], ccc: ['alert', 'tone-rose'], booking: ['mail', 'tone-teal'], missent: ['route', 'tone-violet'], spm: ['tasks', 'tone-green'], posb: ['rupee', 'tone-amber'] }
 
 const QUICK = [
   ['/aadhar/report', 'Aadhaar Report', 'report', 'tone-blue', 'aadhar'],
