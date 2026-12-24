@@ -138,12 +138,33 @@ export function reportDates(uploads) {
   return [...ends].filter((d) => { const p = periodsOf(d); return reaches(uploads, p.year) || reaches(uploads, p.month) }).sort().reverse()
 }
 
+// All From / To dates that can be reported, as [from, to]. Files that touch each other, directly or through
+// other files, form a group; any two days of a group can be reported. Both kinds must have them in one group.
+export function reachable(uploads) {
+  const group = (kind) => {
+    const up = new Map()
+    const root = (d) => { while (up.get(d) !== d) d = up.get(d); return d }
+    for (const u of uploads) {
+      if (u.kind !== kind) continue
+      const ends = [u.from_date, addDays(u.to_date, 1)]
+      for (const d of ends) if (!up.has(d)) up.set(d, d)
+      up.set(root(ends[0]), root(ends[1]))
+    }
+    return new Map([...up.keys()].map((d) => [d, root(d)]))
+  }
+  const o = group('opened'), c = group('closed')
+  const days = [...o.keys()].filter((d) => c.has(d)).sort()
+  return days.flatMap((a, i) => days.slice(i + 1).filter((b) => o.get(a) === o.get(b) && c.get(a) === c.get(b)).map((b) => [a, addDays(b, -1)]))
+}
+
+// Whole year from 1 April, or whole month from the 1st: the targets that a period can be compared with.
+export const targetBasis = (from, to) => (from === finYearStart(to) ? 'year' : from === monthOf(to)[0] ? 'month' : null)
+
 export const loadUploads = (divisionId) => fetchAll(() => supabase.from('posb_uploads').select('*').eq('division_id', divisionId).order('from_date').order('to_date').order('kind'))
 export const loadOffices = (divisionId) => fetchAll(() => supabase.from('offices')
   .select('id, office_id, office_name, office_type, sub_office_name, sub_division, active, bo_code, finacle_name').eq('division_id', divisionId).order('sub_division').order('office_name').order('id'))
 
-export async function loadRows(uploads, asOn) {
-  const p = periodsOf(asOn)
+export async function loadRows(uploads, p) {
   const ids = [...new Set(Object.values(p).flatMap((x) => both(uploads, x)).filter(Boolean).flat().map(([u]) => u.id))]
   const parts = []
   for (let i = 0; i < ids.length; i += 50) {
@@ -155,11 +176,11 @@ export async function loadRows(uploads, asOn) {
 /* ---------- report ---------- */
 
 const zero = () => ({ opened: {}, closed: {} })
-const EMPTY = { year: null, before: null, month: null }
 
 // One line per office with the scheme-wise counts of each period. A period the files do not reach is null.
-export function officeLines(offices, uploads, rows, asOn) {
-  const periods = periodsOf(asOn)
+// periods: { name: [from, to] }
+export function officeLines(offices, uploads, rows, periods) {
+  const EMPTY = Object.fromEntries(Object.keys(periods).map((k) => [k, null]))
   const byUpload = new Map()
   for (const r of rows) { if (!byUpload.has(r.upload_id)) byUpload.set(r.upload_id, []); byUpload.get(r.upload_id).push(r) }
   const lines = offices.filter((o) => typeOf(o) && (o.active || o.bo_code)).map((o) => ({
@@ -205,7 +226,7 @@ export const shortSub = (s) => s.replace(/\s*sub[\s-]*(division|dn)\s*$/i, '').t
 export const subsOf = (lines) => [...new Set(lines.map((l) => l.sub))].sort((a, b) => a.localeCompare(b))
 export const schemesOf = (lines) => {
   const t = {}
-  for (const l of lines) for (const p of ['year', 'month']) for (const k of ['opened', 'closed']) for (const [s, n] of Object.entries(l[p]?.[k] || {})) if (n) t[s] = Math.max(t[s] || 0, 1) + Math.abs(n)
+  for (const l of lines) for (const p of ['year', 'month', 'range']) for (const k of ['opened', 'closed']) for (const [s, n] of Object.entries(l[p]?.[k] || {})) if (n) t[s] = Math.max(t[s] || 0, 1) + Math.abs(n)
   return Object.keys(t).sort((a, b) => t[b] - t[a])
 }
 
